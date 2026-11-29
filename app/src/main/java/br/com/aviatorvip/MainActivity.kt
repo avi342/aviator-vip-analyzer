@@ -482,8 +482,12 @@ private var primeiraLeituraOCR = true
   
 private fun processarOCR(texto: String) {
 
-    if (texto.startsWith("PLATFORM:JETX:") || texto.startsWith("PLATFORM:AVIATOR:")) {
-        val novoJogo = if (texto.startsWith("PLATFORM:JETX:")) "JetX" else "Aviator"
+    if (texto.startsWith("PLATFORM:JETX:") || texto.startsWith("PLATFORM:AVIATOR:") || texto.startsWith("PLATFORM:SPACEMAN:")) {
+        val novoJogo = when {
+            texto.startsWith("PLATFORM:SPACEMAN:") -> "SpaceMan"
+            texto.startsWith("PLATFORM:JETX:") -> "JetX"
+            else -> "Aviator"
+        }
         if (jogoAtivo != novoJogo) {
             jogoAtivo = novoJogo
             candidatoOCR = null
