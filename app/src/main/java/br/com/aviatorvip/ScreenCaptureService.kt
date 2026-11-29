@@ -160,19 +160,29 @@ bitmap.recycle()
     }
 
     val linhas = blocos.flatMap { bloco -> bloco.lines }
-    // SpaceMan: lê o último multiplicador concluído na faixa de histórico,
-    // imediatamente à direita do marcador "EM JOGO", evitando o multiplicador
-    // grande que ainda está correndo no centro da tela.
+    // SpaceMan: quando a rodada termina, o resultado fica no primeiro
+    // chip à esquerda da faixa horizontal de histórico, abaixo de CRASHED.
+    // Não usar o multiplicador grande no centro, que pertence à animação.
     if (ehSpaceman) {
-        val linhaHistorico = linhas.firstOrNull {
-            it.text.contains("EM JOGO", ignoreCase = true)
-        }
         val regexSpace = Regex("""(\d{1,5}[.,]\d{1,2})\s*x""", RegexOption.IGNORE_CASE)
-        val resultadoSpace = linhaHistorico?.let { linha ->
-            val textoLinha = linha.text
-            val depoisDoMarcador = textoLinha.substringAfter("EM JOGO", "")
-            regexSpace.find(depoisDoMarcador)?.groupValues?.get(1)
+        val crashed = linhas.firstOrNull {
+            it.text.contains("CRASHED", ignoreCase = true)
         }
+        val topoCrashed = crashed?.boundingBox?.top
+        val resultadosNaFaixa = if (topoCrashed != null) {
+            linhas.filter { linha ->
+                val caixa = linha.boundingBox
+                caixa != null &&
+                    caixa.top >= topoCrashed &&
+                    caixa.top <= topoCrashed + (recorte.height * 0.12).toInt() &&
+                    regexSpace.containsMatchIn(linha.text)
+            }.sortedBy { it.boundingBox!!.left }
+        } else emptyList()
+
+        val resultadoSpace = resultadosNaFaixa.firstNotNullOfOrNull { linha ->
+            regexSpace.find(linha.text)?.groupValues?.get(1)
+        }
+
         if (resultadoSpace != null) {
             leiturasSemResultado = 0
             enviar("ROUND_RESULT:$resultadoSpace")
