@@ -160,32 +160,33 @@ bitmap.recycle()
     }
 
     val linhas = blocos.flatMap { bloco -> bloco.lines }
-    // SpaceMan: quando a rodada termina, o resultado fica no primeiro
-    // chip à esquerda da faixa horizontal de histórico, abaixo de CRASHED.
-    // Não usar o multiplicador grande no centro, que pertence à animação.
+    // SpaceMan: prioriza o multiplicador grande no centro da tela,
+    // mas só registra quando a rodada terminou.
     if (ehSpaceman) {
-        val regexSpace = Regex("""(\d{1,5}[.,]\d{1,2})\s*x""", RegexOption.IGNORE_CASE)
-        val crashed = linhas.firstOrNull {
-            it.text.contains("CRASHED", ignoreCase = true)
+        val fimDaRodada = textoTela.contains("CRASHED") ||
+            textoTela.contains("AGUARDEOPRÓXIMOJOGO") ||
+            textoTela.contains("AGUARDEOPROXIMOJOGO")
+
+        if (!fimDaRodada) {
+            enviar("ROUND_WAIT")
+            return@addOnSuccessListener
         }
-        val topoCrashed = crashed?.boundingBox?.top
-        val resultadosNaFaixa = if (topoCrashed != null) {
-            linhas.filter { linha ->
+
+        val regexSpace = Regex("""(\d{1,5}[.,]\d{1,2})\s*x""", RegexOption.IGNORE_CASE)
+        val resultadoCentral = linhas
+            .filter { linha ->
                 val caixa = linha.boundingBox
                 caixa != null &&
-                    caixa.top >= topoCrashed &&
-                    caixa.top <= topoCrashed + (recorte.height * 0.12).toInt() &&
-                    regexSpace.containsMatchIn(linha.text)
-            }.sortedBy { it.boundingBox!!.left }
-        } else emptyList()
+                    regexSpace.containsMatchIn(linha.text) &&
+                    caixa.centerX() in (recorte.width * 0.25).toInt()..(recorte.width * 0.75).toInt() &&
+                    caixa.top < (recorte.height * 0.78).toInt()
+            }
+            .maxByOrNull { it.boundingBox?.height() ?: 0 }
+            ?.let { regexSpace.find(it.text)?.groupValues?.get(1) }
 
-        val resultadoSpace = resultadosNaFaixa.firstNotNullOfOrNull { linha ->
-            regexSpace.find(linha.text)?.groupValues?.get(1)
-        }
-
-        if (resultadoSpace != null) {
+        if (resultadoCentral != null) {
             leiturasSemResultado = 0
-            enviar("ROUND_RESULT:$resultadoSpace")
+            enviar("ROUND_RESULT:$resultadoCentral")
         } else {
             enviar("ROUND_WAIT")
         }
