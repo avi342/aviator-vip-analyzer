@@ -167,7 +167,7 @@ bitmap.recycle()
         val linhaHistorico = linhas.firstOrNull {
             it.text.contains("EM JOGO", ignoreCase = true)
         }
-        val regexSpace = Regex("""(\\d{1,5}[.,]\\d{1,2})\\s*x""", RegexOption.IGNORE_CASE)
+        val regexSpace = Regex("""(\d{1,5}[.,]\d{1,2})\s*x""", RegexOption.IGNORE_CASE)
         val resultadoSpace = linhaHistorico?.let { linha ->
             val textoLinha = linha.text
             val depoisDoMarcador = textoLinha.substringAfter("EM JOGO", "")
