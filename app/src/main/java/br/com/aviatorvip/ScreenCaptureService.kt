@@ -137,6 +137,7 @@ bitmap.recycle()
 
     val ehJetX = textoTela.contains("JETX")
     val ehAviator = textoTela.contains("AVIATOR")
+    val ehSpaceman = textoTela.contains("SPACEMAN")
     val plataforma = when {
         textoTela.contains("APOSTABOOM") || textoTela.contains("APOSTABOOMBET") -> "APOSTABOOM"
         textoTela.contains("PINGOL") || textoTela.contains("PINGOL.IO") -> "PINGOL"
@@ -145,6 +146,7 @@ bitmap.recycle()
     }
 
     val jogoDetectado = when {
+        ehSpaceman -> "SPACEMAN"
         ehJetX -> "JETX"
         ehAviator -> "AVIATOR"
         else -> ""
@@ -158,6 +160,28 @@ bitmap.recycle()
     }
 
     val linhas = blocos.flatMap { bloco -> bloco.lines }
+    // SpaceMan: lê o último multiplicador concluído na faixa de histórico,
+    // imediatamente à direita do marcador "EM JOGO", evitando o multiplicador
+    // grande que ainda está correndo no centro da tela.
+    if (ehSpaceman) {
+        val linhaHistorico = linhas.firstOrNull {
+            it.text.contains("EM JOGO", ignoreCase = true)
+        }
+        val regexSpace = Regex("""(\\d{1,5}[.,]\\d{1,2})\\s*x""", RegexOption.IGNORE_CASE)
+        val resultadoSpace = linhaHistorico?.let { linha ->
+            val textoLinha = linha.text
+            val depoisDoMarcador = textoLinha.substringAfter("EM JOGO", "")
+            regexSpace.find(depoisDoMarcador)?.groupValues?.get(1)
+        }
+        if (resultadoSpace != null) {
+            leiturasSemResultado = 0
+            enviar("ROUND_RESULT:$resultadoSpace")
+        } else {
+            enviar("ROUND_WAIT")
+        }
+        return@addOnSuccessListener
+    }
+
     val marcador = linhas.firstOrNull {
         it.text.contains("VOOU", ignoreCase = true) ||
         it.text.contains("PARA LONGE", ignoreCase = true)
