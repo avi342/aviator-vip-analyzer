@@ -373,6 +373,7 @@ private var primeiraLeituraOCR = true
                                     atualizarBibliotecaPadroes()
                                     atualizarFrequencia()
                                     atualizarReacoes()
+                                    atualizarPadraoCores30()
                                     status.text = "$nomeJogo: $adicionados rodadas importadas."
                                     Toast.makeText(this@MainActivity, "$adicionados resultados importados do $nomeJogo.", Toast.LENGTH_LONG).show()
                                 }
@@ -917,55 +918,117 @@ private fun atualizarPainelVisual() {
     /** Compara as últimas 30 cores com janelas históricas anteriores e estima as cinco seguintes. */
     private fun atualizarPadraoCores30() {
         if (!::painelPadraoCores.isInitialized) return
-        val historico = resultados.asReversed()
-        val tamanhoJanela = 30
-        val quantidadePrevista = 5
-        // Não usa janelas que se sobreponham às 30 casas atuais.
-        val maxInicio = historico.size - (tamanhoJanela * 2) - quantidadePrevista
-        if (maxInicio < 0) {
-            painelPadraoCores.text =
-                "PADRÃO DE CORES • 30 CASAS\nAguardando pelo menos 65 rodadas (" + historico.size + "/65)."
-            return
+        // Janela móvel: somente as 30 rodadas mais recentes, em ordem cronológica.
+        val janela = resultados.asReversed().takeLast(30)
+        val azul = 0
+        val roxo = 1
+        val rosa = 2
+        fun cor(v: Double): Int = when {
+            v < 2.0 -> azul
+            v < 10.0 -> roxo
+            else -> rosa
         }
-        fun cor(v: Double): Int = when { v < 2.0 -> 0; v < 10.0 -> 1; else -> 2 }
-        fun simbolo(c: Int): String = when (c) { 0 -> "🔵"; 1 -> "🟣"; else -> "🩷" }
-        val atual = historico.takeLast(tamanhoJanela).map { cor(it) }
-        val correspondencias = mutableListOf<Pair<Int, Int>>()
-        for (inicio in 0..maxInicio) {
-            var iguais = 0
-            for (k in 0 until tamanhoJanela) if (cor(historico[inicio + k]) == atual[k]) iguais++
-            if (iguais >= 21) correspondencias.add(inicio to iguais)
+        fun simbolo(c: Int): String = when (c) {
+            azul -> "🔵"
+            roxo -> "🟣"
+            else -> "🩷"
         }
-        if (correspondencias.isEmpty()) {
-            painelPadraoCores.text =
-                "PADRÃO DE CORES • 30 CASAS\n" +
-                "ÚLTIMAS: " + atual.joinToString(" ") { simbolo(it) } + "\n" +
-                "Nenhum padrão histórico com pelo menos 70% de semelhança."
-            return
+        val padroes = listOf(
+            Triple(1, 1, "1 pra 1"),
+            Triple(2, 2, "2 pra 2"),
+            Triple(3, 3, "3 pra 3"),
+            Triple(3, 1, "3 pra 1"),
+            Triple(2, 1, "2 pra 1")
+        )
+        val ocorrencias = mutableMapOf<String, Int>()
+        padroes.forEach { ocorrencias[it.third] = 0 }
+        val blocos = mutableListOf<Pair<Int, Int>>()
+        var corAtual = -1
+        var tamanhoBloco = 0
+        fun fecharBloco() {
+            if (tamanhoBloco > 0) blocos.add(corAtual to tamanhoBloco)
+            corAtual = -1
+            tamanhoBloco = 0
         }
-        val votos = Array(quantidadePrevista) { IntArray(3) }
-        correspondencias.forEach { (inicio, _) ->
-            for (passo in 0 until quantidadePrevista) votos[passo][cor(historico[inicio + tamanhoJanela + passo])]++
+        janela.forEach { valor ->
+            val c = cor(valor)
+            if (c == rosa) {
+                fecharBloco()
+                blocos.clear() // Rosa reinicia a contagem de padrões anteriores.
+            } else if (c == corAtual) {
+                tamanhoBloco++
+            } else {
+                fecharBloco()
+                corAtual = c
+                tamanhoBloco = 1
+            }
         }
-        val previstas = votos.map { c -> c.indices.maxByOrNull { c[it] } ?: 0 }
-        val confiancas = votos.map { c ->
-            val total = c.sum()
-            if (total == 0) 0 else c.maxOrNull()!! * 100 / total
+        fecharBloco()
+        for (i in 0 until blocos.size - 1) {
+            val primeiro = blocos[i]
+            val segundo = blocos[i + 1]
+            if (primeiro.first == azul && segundo.first == roxo) {
+                padroes.firstOrNull { it.first == primeiro.second && it.second == segundo.second }
+                    ?.let { ocorrencias[it.third] = (ocorrencias[it.third] ?: 0) + 1 }
+            }
         }
-        val similaridade = (correspondencias.map { it.second }.average() / tamanhoJanela * 100).toInt()
+        val ultimaCor = janela.lastOrNull()?.let { cor(it) }
+        var azuisAtuais = 0
+        var roxosAtuais = 0
+        if (ultimaCor == azul) {
+            for (v in janela.asReversed()) {
+                if (cor(v) != azul) break
+                azuisAtuais++
+            }
+        } else if (ultimaCor == roxo) {
+            for (v in janela.asReversed()) {
+                if (cor(v) != roxo) break
+                roxosAtuais++
+            }
+            var indice = janela.size - roxosAtuais - 1
+            while (indice >= 0 && cor(janela[indice]) == azul) {
+                azuisAtuais++
+                indice--
+            }
+        }
         val linhas = mutableListOf<String>()
-        linhas += "PRÓXIMO PADRÃO DE CORES • 30 CASAS"
-        linhas += "ÚLTIMAS 30: " + atual.joinToString(" ") { simbolo(it) }
-        linhas += "PRÓXIMAS 5 (ESTIMATIVA): " + previstas.joinToString(" ") { simbolo(it) }
-        linhas += "CONFIANÇA POR POSIÇÃO: " + confiancas.joinToString("%  ") + "%"
-        linhas += "SEMELHANÇA: " + similaridade + "% • CASOS: " + correspondencias.size
-        linhas += when {
-            correspondencias.size < 5 -> "AMOSTRA PEQUENA"
-            correspondencias.size < 15 -> "AMOSTRA MODERADA"
-            else -> "AMOSTRA MAIOR"
+        linhas += "PADRÕES AZUL → ROXO • JANELA MÓVEL 30 CASAS"
+        linhas += "ÚLTIMAS: " + janela.joinToString(" ") { simbolo(cor(it)) }
+        when {
+            ultimaCor == rosa -> {
+                linhas += "ROSA DETECTADA • CONTAGEM REINICIADA"
+                linhas += "Aguardando novas casas azuis."
+            }
+            ultimaCor == azul -> {
+                val candidatos = padroes.filter { azuisAtuais <= it.first }
+                if (candidatos.isEmpty()) {
+                    linhas += "SEM GATILHO • sequência azul passou dos tamanhos analisados."
+                } else {
+                    linhas += "POSSÍVEL PADRÃO EM FORMAÇÃO"
+                    linhas += "Azuis seguidos: " + azuisAtuais + " • aguardando roxos."
+                    linhas += "Candidatos: " + candidatos.joinToString(" | ") { it.third }
+                }
+            }
+            ultimaCor == roxo -> {
+                val candidatos = padroes.filter { azuisAtuais == it.first && roxosAtuais <= it.second }
+                val confirmados = candidatos.filter { roxosAtuais == it.second }
+                if (confirmados.isNotEmpty()) {
+                    linhas += "PADRÃO COMPLETO: " + confirmados.joinToString(" | ") { it.third }
+                    linhas += "Sequência: " + "🔵".repeat(azuisAtuais) + " " + "🟣".repeat(roxosAtuais)
+                } else if (candidatos.isNotEmpty()) {
+                    linhas += "POSSÍVEL PADRÃO EM FORMAÇÃO"
+                    linhas += "Sequência atual: " + "🔵".repeat(azuisAtuais) + " " + "🟣".repeat(roxosAtuais)
+                    linhas += "Candidatos: " + candidatos.joinToString(" | ") { it.third }
+                } else {
+                    linhas += "SEM GATILHO • combinação atual não corresponde aos cinco padrões."
+                    linhas += "Azuis: " + azuisAtuais + " • roxos: " + roxosAtuais
+                }
+            }
+            else -> linhas += "Aguardando resultados."
         }
-        linhas += "Azul <2x • Roxo 2–9,99x • Rosa 10x+"
-        linhas += "Estimativa estatística; não garante resultados."
+        linhas += "OCORRÊNCIAS COMPLETAS NAS 30 CASAS:"
+        padroes.forEach { p -> linhas += p.third + ": " + (ocorrencias[p.third] ?: 0) + "x" }
+        linhas += "Rosa (10x+) reinicia a formação. Azul <2x • Roxo 2–9,99x."
         painelPadraoCores.text = linhas.joinToString("\n")
     }
 
