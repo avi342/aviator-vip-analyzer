@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - airjet-gamedata365-integration
+      - airjet-padrao-cores-30-casas
   workflow_dispatch:
 
 permissions:
