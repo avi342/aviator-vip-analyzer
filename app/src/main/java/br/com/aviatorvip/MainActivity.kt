@@ -42,6 +42,7 @@ private lateinit var historico: LinearLayout
     private lateinit var painelCompleto: LinearLayout
     private lateinit var painelFrequencia: TextView
     private lateinit var painelReacoes: TextView
+    private lateinit var painelPadraoCores: TextView
     private data class Reacao(val alvo: Double, val antes: List<Double>, val depois: MutableList<Double>)
     private val reacoes = mutableListOf<Reacao>()
     private var historicoExpandido = false
@@ -261,6 +262,13 @@ private var primeiraLeituraOCR = true
             typeface = android.graphics.Typeface.MONOSPACE
             background = cartao(Color.rgb(22, 25, 38))
         }
+        painelPadraoCores = TextView(this).apply {
+            textSize = 10f
+            setTextColor(Color.WHITE)
+            setPadding(6, 5, 6, 5)
+            typeface = android.graphics.Typeface.MONOSPACE
+            background = cartao(Color.rgb(22, 25, 38))
+        }
         painelCompleto = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -268,6 +276,7 @@ private var primeiraLeituraOCR = true
             addView(quadroDezX, margem())
             addView(painelFrequencia, margem())
             addView(painelReacoes, margem())
+            addView(painelPadraoCores, margem())
         }
         tela.addView(painelCompleto, margem())
 
@@ -288,6 +297,7 @@ private var primeiraLeituraOCR = true
         atualizarBibliotecaPadroes()
         atualizarFrequencia()
         atualizarReacoes()
+        atualizarPadraoCores30()
         atualizadorMinutos.post(atualizarMinutosRunnable)
 
     }
@@ -503,6 +513,7 @@ private fun processarOCR(texto: String) {
             atualizarBibliotecaPadroes()
             atualizarFrequencia()
             atualizarReacoes()
+            atualizarPadraoCores30()
         }
         status.text = "$novoJogo reconhecido • ${texto.substringAfterLast(":")}"
         return
@@ -553,6 +564,7 @@ private fun processarOCR(texto: String) {
         atualizarBibliotecaPadroes()
         atualizarFrequencia()
         atualizarReacoes()
+        atualizarPadraoCores30()
 
         rodadaRegistrada = true
         status.text = "Resultado registrado: $valor x"
@@ -900,6 +912,49 @@ private fun atualizarPainelVisual() {
         }
         linhas += "Comparação por quantidade em cada faixa; histórico não prevê a próxima rodada."
         painelReacoes.text = textoComDestaque(linhas.joinToString("\n"), listOf("REAÇÕES SEMELHANTES:", "AMOSTRA INSUFICIENTE", "FREQUÊNCIA HISTÓRICA"))
+    }
+
+    /** Compara as últimas 30 cores com janelas históricas e estima as cinco seguintes. */
+    private fun atualizarPadraoCores30() {
+        if (!::painelPadraoCores.isInitialized) return
+        val historico = resultados.asReversed()
+        val tamanhoJanela = 30
+        val quantidadePrevista = 5
+        if (historico.size < 36) {
+            painelPadraoCores.text = "PADRÃO DE CORES • 30 CASAS\\nAguardando histórico suficiente (${historico.size}/36 casas)."
+            return
+        }
+        fun cor(v: Double): Int = when { v < 2.0 -> 0; v < 10.0 -> 1; else -> 2 }
+        fun simbolo(c: Int): String = when (c) { 0 -> "🔵"; 1 -> "🟣"; else -> "🩷" }
+        val atual = historico.takeLast(tamanhoJanela).map { cor(it) }
+        val correspondencias = mutableListOf<Pair<Int, Int>>()
+        val ultimoInicio = historico.size - tamanhoJanela - quantidadePrevista
+        for (inicio in 0..ultimoInicio) {
+            var iguais = 0
+            for (k in 0 until tamanhoJanela) if (cor(historico[inicio + k]) == atual[k]) iguais++
+            if (iguais >= 21) correspondencias.add(inicio to iguais)
+        }
+        if (correspondencias.isEmpty()) {
+            painelPadraoCores.text = "PADRÃO DE CORES • 30 CASAS\\nÚLTIMAS: " + atual.joinToString(" ") { simbolo(it) } + "\\nSem janelas históricas com pelo menos 70% de semelhança."
+            return
+        }
+        val votos = Array(quantidadePrevista) { IntArray(3) }
+        correspondencias.forEach { (inicio, _) ->
+            for (passo in 0 until quantidadePrevista) votos[passo][cor(historico[inicio + tamanhoJanela + passo])]++
+        }
+        val previstas = votos.map { c -> c.indices.maxByOrNull { c[it] } ?: 0 }
+        val confiancas = votos.map { c -> val total = c.sum(); if (total == 0) 0 else c.maxOrNull()!! * 100 / total }
+        val similaridade = (correspondencias.map { it.second }.average() / tamanhoJanela * 100).toInt()
+        val linhas = mutableListOf<String>()
+        linhas += "PRÓXIMO PADRÃO DE CORES • 30 CASAS"
+        linhas += "ÚLTIMAS 30: " + atual.joinToString(" ") { simbolo(it) }
+        linhas += "PRÓXIMAS 5 (ESTIMATIVA): " + previstas.joinToString(" ") { simbolo(it) }
+        linhas += "CONFIANÇA POR POSIÇÃO: " + confiancas.joinToString("%  ") + "%"
+        linhas += "SEMELHANÇA: ${similaridade}% • CASOS: ${correspondencias.size}"
+        linhas += when { correspondencias.size < 5 -> "AMOSTRA PEQUENA"; correspondencias.size < 15 -> "AMOSTRA MODERADA"; else -> "AMOSTRA MAIOR" }
+        linhas += "Azul <2x • Roxo 2–9,99x • Rosa 10x+"
+        linhas += "Estimativa estatística; não garante resultados."
+        painelPadraoCores.text = linhas.joinToString("\\n")
     }
 
     private fun atualizarFrequencia() {
