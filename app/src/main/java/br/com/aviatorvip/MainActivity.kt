@@ -914,28 +914,33 @@ private fun atualizarPainelVisual() {
         painelReacoes.text = textoComDestaque(linhas.joinToString("\n"), listOf("REAÇÕES SEMELHANTES:", "AMOSTRA INSUFICIENTE", "FREQUÊNCIA HISTÓRICA"))
     }
 
-    /** Compara as últimas 30 cores com janelas históricas e estima as cinco seguintes. */
+    /** Compara as últimas 30 cores com janelas históricas anteriores e estima as cinco seguintes. */
     private fun atualizarPadraoCores30() {
         if (!::painelPadraoCores.isInitialized) return
         val historico = resultados.asReversed()
         val tamanhoJanela = 30
         val quantidadePrevista = 5
-        if (historico.size < 36) {
-            painelPadraoCores.text = "PADRÃO DE CORES • 30 CASAS\\nAguardando histórico suficiente (${historico.size}/36 casas)."
+        // Não usa janelas que se sobreponham às 30 casas atuais.
+        val maxInicio = historico.size - (tamanhoJanela * 2) - quantidadePrevista
+        if (maxInicio < 0) {
+            painelPadraoCores.text =
+                "PADRÃO DE CORES • 30 CASAS\nAguardando pelo menos 65 rodadas (" + historico.size + "/65)."
             return
         }
         fun cor(v: Double): Int = when { v < 2.0 -> 0; v < 10.0 -> 1; else -> 2 }
         fun simbolo(c: Int): String = when (c) { 0 -> "🔵"; 1 -> "🟣"; else -> "🩷" }
         val atual = historico.takeLast(tamanhoJanela).map { cor(it) }
         val correspondencias = mutableListOf<Pair<Int, Int>>()
-        val ultimoInicio = historico.size - tamanhoJanela - quantidadePrevista
-        for (inicio in 0..ultimoInicio) {
+        for (inicio in 0..maxInicio) {
             var iguais = 0
             for (k in 0 until tamanhoJanela) if (cor(historico[inicio + k]) == atual[k]) iguais++
             if (iguais >= 21) correspondencias.add(inicio to iguais)
         }
         if (correspondencias.isEmpty()) {
-            painelPadraoCores.text = "PADRÃO DE CORES • 30 CASAS\\nÚLTIMAS: " + atual.joinToString(" ") { simbolo(it) } + "\\nSem janelas históricas com pelo menos 70% de semelhança."
+            painelPadraoCores.text =
+                "PADRÃO DE CORES • 30 CASAS\n" +
+                "ÚLTIMAS: " + atual.joinToString(" ") { simbolo(it) } + "\n" +
+                "Nenhum padrão histórico com pelo menos 70% de semelhança."
             return
         }
         val votos = Array(quantidadePrevista) { IntArray(3) }
@@ -943,18 +948,25 @@ private fun atualizarPainelVisual() {
             for (passo in 0 until quantidadePrevista) votos[passo][cor(historico[inicio + tamanhoJanela + passo])]++
         }
         val previstas = votos.map { c -> c.indices.maxByOrNull { c[it] } ?: 0 }
-        val confiancas = votos.map { c -> val total = c.sum(); if (total == 0) 0 else c.maxOrNull()!! * 100 / total }
+        val confiancas = votos.map { c ->
+            val total = c.sum()
+            if (total == 0) 0 else c.maxOrNull()!! * 100 / total
+        }
         val similaridade = (correspondencias.map { it.second }.average() / tamanhoJanela * 100).toInt()
         val linhas = mutableListOf<String>()
         linhas += "PRÓXIMO PADRÃO DE CORES • 30 CASAS"
         linhas += "ÚLTIMAS 30: " + atual.joinToString(" ") { simbolo(it) }
         linhas += "PRÓXIMAS 5 (ESTIMATIVA): " + previstas.joinToString(" ") { simbolo(it) }
         linhas += "CONFIANÇA POR POSIÇÃO: " + confiancas.joinToString("%  ") + "%"
-        linhas += "SEMELHANÇA: ${similaridade}% • CASOS: ${correspondencias.size}"
-        linhas += when { correspondencias.size < 5 -> "AMOSTRA PEQUENA"; correspondencias.size < 15 -> "AMOSTRA MODERADA"; else -> "AMOSTRA MAIOR" }
+        linhas += "SEMELHANÇA: " + similaridade + "% • CASOS: " + correspondencias.size
+        linhas += when {
+            correspondencias.size < 5 -> "AMOSTRA PEQUENA"
+            correspondencias.size < 15 -> "AMOSTRA MODERADA"
+            else -> "AMOSTRA MAIOR"
+        }
         linhas += "Azul <2x • Roxo 2–9,99x • Rosa 10x+"
         linhas += "Estimativa estatística; não garante resultados."
-        painelPadraoCores.text = linhas.joinToString("\\n")
+        painelPadraoCores.text = linhas.joinToString("\n")
     }
 
     private fun atualizarFrequencia() {
