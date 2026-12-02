@@ -954,7 +954,7 @@ private fun atualizarPainelVisual() {
             val c = cor(valor)
             if (c == rosa) {
                 fecharBloco()
-                blocos.clear() // Rosa reinicia a contagem de padrões anteriores.
+                blocos.add(rosa to 0) // Separador: rosa quebra a sequência sem apagar contagens anteriores da janela.
             } else if (c == corAtual) {
                 tamanhoBloco++
             } else {
