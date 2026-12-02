@@ -202,7 +202,7 @@ private var primeiraLeituraOCR = true
             setBackgroundColor(Color.BLACK)
         }
         gradeResultados.visibility = View.GONE
-        tela.addView(gradeResultados, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 2 })
+        // Grade histórica mantida internamente, mas removida da tela principal.
 
         botaoHistorico = Button(this).apply {
             text = "MOSTRAR GRÁFICO"
@@ -221,7 +221,7 @@ private var primeiraLeituraOCR = true
                 atualizarGrade()
             }
         }
-        tela.addView(botaoHistorico, LinearLayout.LayoutParams(-1, (27 * resources.displayMetrics.density).toInt()).apply { bottomMargin = 4 })
+        // Botão de gráfico removido da interface enxuta.
 
         quadroPadroes = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -271,13 +271,11 @@ private var primeiraLeituraOCR = true
         }
         painelCompleto = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            addView(quadroPadroes, margem())
-            addView(quadroDezX, margem())
-            addView(painelFrequencia, margem())
-            addView(painelReacoes, margem())
+            visibility = View.VISIBLE
             addView(painelPadraoCores, margem())
+            addView(quadroPadroes, margem())
         }
+        // Somente a análise azul/roxo e os painéis de repetição de Rosa/minutos ficam visíveis.
         tela.addView(painelCompleto, margem())
 
         painelEstrategia = TextView(this).apply { setTextColor(Color.WHITE); textSize = 14f }
@@ -1445,38 +1443,6 @@ private fun atualizarPainelEstrategia() {
             Triple(casaTexto, "${serie[idx]}x", intervalo)
         }.asReversed().take(5)
 
-        linha("ÚLTIMOS 5 RESULTADOS 10X+", 13f, Color.rgb(245,150,205), true)
-        if (registrosMinutagem10x.isEmpty()) {
-            linha("Aguardando resultados 10x+", 11f, Color.LTGRAY)
-        } else {
-            val grade10x = GridLayout(this).apply {
-                columnCount = 5
-                rowCount = 1
-                useDefaultMargins = false
-                setPadding(1, 2, 1, 2)
-            }
-            registrosMinutagem10x.forEachIndexed { posicao, registro ->
-                val celula = TextView(this).apply {
-                    text = "${registro.first}\n${registro.second}\n${registro.third}"
-                    gravity = Gravity.CENTER
-                    textSize = 9f
-                    setTypeface(null, android.graphics.Typeface.BOLD)
-                    setTextColor(Color.WHITE)
-                    setPadding(1, 2, 1, 2)
-                    maxLines = 3
-                    background = cartao(Color.rgb(28, 34, 48))
-                }
-                grade10x.addView(celula, GridLayout.LayoutParams(
-                    GridLayout.spec(0, 1),
-                    GridLayout.spec(posicao, 1f)
-                ).apply {
-                    width = 0
-                    height = (30 * resources.displayMetrics.density).toInt()
-                    setMargins(2, 2, 2, 2)
-                })
-            }
-            quadroPadroes.addView(grade10x)
-        }
 
 
 
