@@ -52,3 +52,5 @@ jobs:
           generate_release_notes: true
 
 # Rebuild APK artifact for the color-pattern branch
+
+# Release publishing enabled for direct APK installation downloads.
