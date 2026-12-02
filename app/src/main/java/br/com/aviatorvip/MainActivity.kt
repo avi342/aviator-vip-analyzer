@@ -1142,41 +1142,67 @@ private fun atualizarPainelEstrategia() {
         }
     }
 
-    // Seis detectores independentes; cada sinal observa as próximas três rodadas.
+    // Quatro detectores VIP mantidos; A4 (Quebra) e A5 (Rosa Quebra) foram removidos.
     private fun atualizarMonitoramentoVip(valor: Double) {
-        val prefs=getSharedPreferences("aviator", MODE_PRIVATE)
-        val serie=resultados.asReversed()
-        val indiceAtual=serie.size-1
-        val categorias=serie.map { categoriaValidador(it) }
-        val editor=prefs.edit()
-        for(i in 0 until 6) {
-            if(prefs.getBoolean("vip_${i}_ativo",false)) {
-                val restante=(prefs.getInt("vip_${i}_restantes",3)-1).coerceAtLeast(0)
-                if(valor>=3.0) editor.putBoolean("vip_${i}_ativo",false).putInt("vip_${i}_restantes",0).putString("vip_${i}_resultado","SIM")
-                else if(restante==0) editor.putBoolean("vip_${i}_ativo",false).putInt("vip_${i}_restantes",0).putString("vip_${i}_resultado","NÃO")
-                else editor.putInt("vip_${i}_restantes",restante)
+        val prefs = getSharedPreferences("aviator", MODE_PRIVATE)
+        val serie = resultados.asReversed()
+        val indiceAtual = serie.size - 1
+        val categorias = serie.map { categoriaValidador(it) }
+        val editor = prefs.edit()
+
+        // A4 e A5 não geram mais sinais nem continuam avaliações antigas.
+        for (i in listOf(3, 4)) {
+            editor.putBoolean("vip_" + i + "_ativo", false)
+                .putInt("vip_" + i + "_restantes", 0)
+                .putString("vip_" + i + "_resultado", "REMOVIDA")
+        }
+
+        for (i in listOf(0, 1, 2, 5)) {
+            if (prefs.getBoolean("vip_" + i + "_ativo", false)) {
+                val restante = (prefs.getInt("vip_" + i + "_restantes", 3) - 1).coerceAtLeast(0)
+                if (valor >= 3.0) {
+                    editor.putBoolean("vip_" + i + "_ativo", false)
+                        .putInt("vip_" + i + "_restantes", 0)
+                        .putString("vip_" + i + "_resultado", "SIM")
+                } else if (restante == 0) {
+                    editor.putBoolean("vip_" + i + "_ativo", false)
+                        .putInt("vip_" + i + "_restantes", 0)
+                        .putString("vip_" + i + "_resultado", "NÃO")
+                } else {
+                    editor.putInt("vip_" + i + "_restantes", restante)
+                }
             }
         }
         editor.apply()
-        if(serie.size<2) return
-        val rosaIndices=serie.indices.filter { serie[it]>=10.0 }
-        val ultimaRosa=rosaIndices.lastOrNull()
-        val casaPos=if(ultimaRosa!=null) indiceAtual-ultimaRosa else -1
-        val alternancia=categorias.size>=4 && categorias.takeLast(4).let { it[0]==it[2] && it[1]==it[3] && it[0]!=it[1] }
-        val quebra=categorias.size>=4 && categorias.takeLast(4).let { it[0]==it[1] && it[1]==it[2] && it[2]!=it[3] }
-        val rosaQuebra=serie.size>=4 && serie.last()>=10.0 && categorias.takeLast(4).let { it[0]==it[1] && it[1]==it[2] && it[2]!=it[3] }
-        val rebote=serie.size>=3 && serie.takeLast(3).all { it<2.0 }
-        val espelho=casaPos in listOf(2,3,4,5,9,13) && serie.last()<2.0
-        val repeticao=casaPos in listOf(2,3,4,5,9,13) && rosaIndices.dropLast(1).any { antigo ->
-            val distancia=indiceAtual-antigo
-            distancia in listOf(2,3,4,5,9,13)
+        if (serie.size < 2) return
+
+        val rosaIndices = serie.indices.filter { serie[it] >= 10.0 }
+        val ultimaRosa = rosaIndices.lastOrNull()
+        val casaPos = if (ultimaRosa != null) indiceAtual - ultimaRosa else -1
+        val alternancia = categorias.size >= 4 && categorias.takeLast(4).let {
+            it[0] == it[2] && it[1] == it[3] && it[0] != it[1]
         }
-        val gatilhos=listOf(rebote,espelho,alternancia,quebra,rosaQuebra,repeticao)
-        gatilhos.forEachIndexed { i, disparou ->
-            val chave="vip_${i}_"
-            if(disparou && !prefs.getBoolean(chave+"ativo",false) && prefs.getInt(chave+"ultimo_gatilho",-1)!=indiceAtual) {
-                prefs.edit().putBoolean(chave+"ativo",true).putInt(chave+"restantes",3)
-                    .putString(chave+"resultado","AVALIANDO").putInt(chave+"ultimo_gatilho",indiceAtual).apply()
+        val rebote = serie.size >= 3 && serie.takeLast(3).all { it < 2.0 }
+        val espelho = casaPos in listOf(2, 3, 4, 5, 9, 13) && serie.last() < 2.0
+        val repeticao = casaPos in listOf(2, 3, 4, 5, 9, 13) && rosaIndices.dropLast(1).any { antigo ->
+            val distancia = indiceAtual - antigo
+            distancia in listOf(2, 3, 4, 5, 9, 13)
+        }
+
+        // IDs originais preservados para não alterar A6 (Repetição) nem os dados salvos.
+        val gatilhos = listOf(0 to rebote, 1 to espelho, 2 to alternancia, 5 to repeticao)
+        gatilhos.forEach { (i, disparou) ->
+            val chave = "vip_" + i + "_"
+            if (disparou &&
+                !prefs.getBoolean(chave + "ativo", false) &&
+                prefs.getInt(chave + "ultimo_gatilho", -1) != indiceAtual
+            ) {
+                prefs.edit()
+                    .putBoolean(chave + "ativo", true)
+                    .putInt(chave + "restantes", 3)
+                    .putString(chave + "resultado", "AVALIANDO")
+                    .putInt(chave + "ultimo_gatilho", indiceAtual)
+                    .apply()
             }
         }
     }
