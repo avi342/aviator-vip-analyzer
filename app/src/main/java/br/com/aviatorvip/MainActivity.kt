@@ -1093,9 +1093,7 @@ private fun atualizarPainelVisual() {
                 setPadding(7, 10, 7, 10)
                 background = cartao(Color.rgb(28, 34, 52))
             })
-            return
-        }
-        ordenados.forEach { d ->
+        } else ordenados.forEach { d ->
             val seta = if (d.metadeBaixa) "↓" else "↑"
             val cor = if (d.comportamento == "ACIMA") Color.rgb(90, 235, 125) else Color.rgb(255, 211, 82)
             painelFaixas.addView(TextView(this).apply {
@@ -1115,6 +1113,48 @@ private fun atualizarPainelVisual() {
                 background = cartao(Color.rgb(29, 37, 58))
             })
         }
+
+        // Média móvel independente: últimas 35 casas, somente alvos entre 2x e 9,99x.
+        val janelaMedia = resultados.asReversed().takeLast(35)
+        val medias = mutableListOf<Pair<String, Double?>>()
+        val abaixo = mutableListOf<Double>()
+        val acima = mutableListOf<Double>()
+        for (i in 1 until janelaMedia.size) {
+            val alvo = janelaMedia[i]
+            if (alvo >= 2.0 && alvo < 10.0) {
+                if (janelaMedia[i - 1] < 2.0) abaixo.add(alvo) else acima.add(alvo)
+            }
+        }
+        fun media(valores: List<Double>): Double? =
+            if (valores.isEmpty()) null else valores.average()
+        val corMediaAbaixo = Color.rgb(90, 235, 125)
+        val corMediaAcima = Color.rgb(255, 211, 82)
+        painelFaixas.addView(TextView(this).apply {
+            text = "MÉDIA MÓVEL • ÚLTIMAS 35 CASAS"
+            textSize = 11f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(Color.rgb(222, 165, 255))
+            setPadding(3, 10, 3, 5)
+        })
+        fun linhaMedia(rotulo: String, valores: List<Double>, cor: Int) {
+            val valor = media(valores)
+            painelFaixas.addView(TextView(this).apply {
+                text = "$rotulo  •  " + (valor?.let { String.format(Locale.US, "%.2fx", it) } ?: "Aguardando dados")
+                textSize = 12f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(cor)
+                setPadding(8, 7, 8, 7)
+                background = cartao(Color.rgb(29, 37, 58))
+            })
+        }
+        linhaMedia("2x ↓ ANTERIOR ABAIXO DE 2x", abaixo, corMediaAbaixo)
+        linhaMedia("2x ↑ ANTERIOR ≥ 2x", acima, corMediaAcima)
+        painelFaixas.addView(TextView(this).apply {
+            text = "↓ = metade .00–.49  •  ↑ = metade .50–.99\nA média considera resultados de 2x a 9,99x, conforme a rodada anterior."
+            textSize = 9f
+            setTextColor(Color.rgb(155, 169, 198))
+            setPadding(4, 6, 4, 2)
+        })
     }
 
     private fun atualizarFrequencia() {
