@@ -272,8 +272,8 @@ private var primeiraLeituraOCR = true
         }
         painelFaixas = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(5, 4, 5, 4)
-            background = cartao(Color.rgb(22, 25, 38))
+            setPadding(10, 9, 10, 9)
+            background = cartao(Color.rgb(18, 23, 39))
         }
         painelCompleto = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1044,11 +1044,17 @@ private fun atualizarPainelVisual() {
         if (!::painelFaixas.isInitialized) return
         painelFaixas.removeAllViews()
         painelFaixas.addView(TextView(this).apply {
-            text = "FAIXAS • 30 CASAS"
-            textSize = 11f
+            text = "ANÁLISE DE FAIXAS"
+            textSize = 15f
             setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(Color.rgb(210, 125, 255))
-            setPadding(3, 1, 3, 3)
+            setTextColor(Color.rgb(222, 165, 255))
+            setPadding(3, 2, 3, 2)
+        })
+        painelFaixas.addView(TextView(this).apply {
+            text = "LEITURA DOS ÚLTIMOS 30 RESULTADOS"
+            textSize = 9f
+            setTextColor(Color.rgb(155, 169, 198))
+            setPadding(3, 0, 3, 8)
         })
         data class Destaque(val faixa: Int, val metadeBaixa: Boolean, val anteriorAbaixo: Int, val anteriorAcima: Int) {
             val repeticoes: Int get() = maxOf(anteriorAbaixo, anteriorAcima)
@@ -1083,20 +1089,31 @@ private fun atualizarPainelVisual() {
         if (ordenados.isEmpty()) {
             painelFaixas.addView(TextView(this).apply {
                 text = "Aguardando comportamento repetido"
-                textSize = 10f
+                textSize = 13f
                 setTextColor(Color.LTGRAY)
-                setPadding(3, 2, 3, 2)
+                setPadding(7, 10, 7, 10)
+                background = cartao(Color.rgb(28, 34, 52))
             })
             return
         }
         ordenados.forEach { d ->
+            val seta = if (d.metadeBaixa) "↓" else "↑"
+            val cor = if (d.comportamento == "ACIMA") Color.rgb(90, 235, 125) else Color.rgb(255, 211, 82)
             painelFaixas.addView(TextView(this).apply {
-                val seta = if (d.metadeBaixa) "↓" else "↑"
-                text = "${d.faixa}x ${seta}  —  ${d.repeticoes}x ${d.comportamento}"
-                textSize = 12f
+                text = "${d.faixa}x ${seta}   •   ${d.repeticoes} ocorrências"
+                textSize = 15f
                 setTypeface(null, android.graphics.Typeface.BOLD)
-                setTextColor(if (d.comportamento == "ACIMA") Color.rgb(90, 235, 95) else Color.rgb(255, 205, 55))
-                setPadding(5, 3, 5, 3)
+                setTextColor(Color.WHITE)
+                setPadding(10, 9, 10, 2)
+                background = cartao(Color.rgb(29, 37, 58))
+            })
+            painelFaixas.addView(TextView(this).apply {
+                text = "ANTERIOR ${d.comportamento}"
+                textSize = 11f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(cor)
+                setPadding(10, 1, 10, 9)
+                background = cartao(Color.rgb(29, 37, 58))
             })
         }
     }
