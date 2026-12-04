@@ -1055,7 +1055,13 @@ private fun atualizarPainelVisual() {
             setTextColor(Color.rgb(155, 169, 198))
             setPadding(3, 0, 3, 8)
         })
-        data class Destaque(val faixa: Int, val metadeBaixa: Boolean, val anteriorAbaixo: Int, val anteriorAcima: Int) {
+        data class Destaque(
+            val faixa: Int,
+            val metadeBaixa: Boolean,
+            val anteriorAbaixo: Int,
+            val anteriorAcima: Int,
+            val media: Double?
+        ) {
             val repeticoes: Int get() = maxOf(anteriorAbaixo, anteriorAcima)
             val comportamento: String get() = if (anteriorAcima > anteriorAbaixo) "ACIMA" else "ABAIXO"
         }
@@ -1077,7 +1083,22 @@ private fun atualizarPainelVisual() {
                             if (janela[i - 1] < 2.0) anteriorAbaixo++ else anteriorAcima++
                         }
                     }
-                    val destaque = Destaque(faixa, metadeBaixa, anteriorAbaixo, anteriorAcima)
+                    val comportamento = if (anteriorAcima > anteriorAbaixo) "ACIMA" else "ABAIXO"
+                    val janelaMedia = resultados.asReversed().takeLast(35)
+                    val valoresDaMesmaFaixa = janelaMedia.indices.drop(1).mapNotNull { i ->
+                        val valor = janelaMedia[i]
+                        val pertence = if (metadeBaixa) {
+                            valor >= faixa.toDouble() && valor < faixa + 0.50
+                        } else {
+                            valor >= faixa + 0.50 && valor < faixa + 1.0
+                        }
+                        val anteriorCorreto = if (comportamento == "ABAIXO") janelaMedia[i - 1] < 2.0 else janelaMedia[i - 1] >= 2.0
+                        if (pertence && anteriorCorreto) valor else null
+                    }
+                    val destaque = Destaque(
+                        faixa, metadeBaixa, anteriorAbaixo, anteriorAcima,
+                        if (valoresDaMesmaFaixa.isEmpty()) null else valoresDaMesmaFaixa.average()
+                    )
                     if (destaque.repeticoes >= 2 && destaque.anteriorAbaixo != destaque.anteriorAcima) {
                         destaques.add(destaque)
                     }
@@ -1105,7 +1126,8 @@ private fun atualizarPainelVisual() {
                 background = cartao(Color.rgb(29, 37, 58))
             })
             painelFaixas.addView(TextView(this).apply {
-                text = "ANTERIOR ${d.comportamento}"
+                val mediaTexto = d.media?.let { String.format(Locale.US, "MÉDIA %.2fx", it) } ?: "MÉDIA aguardando dados"
+                text = "ANTERIOR ${d.comportamento}  •  $mediaTexto"
                 textSize = 11f
                 setTypeface(null, android.graphics.Typeface.BOLD)
                 setTextColor(cor)
@@ -1113,44 +1135,8 @@ private fun atualizarPainelVisual() {
                 background = cartao(Color.rgb(29, 37, 58))
             })
         }
-
-        // Média móvel independente: últimas 35 casas, somente alvos entre 2x e 9,99x.
-        val janelaMedia = resultados.asReversed().takeLast(35)
-        val medias = mutableListOf<Pair<String, Double?>>()
-        val abaixo = mutableListOf<Double>()
-        val acima = mutableListOf<Double>()
-        for (i in 1 until janelaMedia.size) {
-            val alvo = janelaMedia[i]
-            if (alvo >= 2.0 && alvo < 10.0) {
-                if (janelaMedia[i - 1] < 2.0) abaixo.add(alvo) else acima.add(alvo)
-            }
-        }
-        fun media(valores: List<Double>): Double? =
-            if (valores.isEmpty()) null else valores.average()
-        val corMediaAbaixo = Color.rgb(90, 235, 125)
-        val corMediaAcima = Color.rgb(255, 211, 82)
         painelFaixas.addView(TextView(this).apply {
-            text = "MÉDIA MÓVEL • ÚLTIMAS 35 CASAS"
-            textSize = 11f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(Color.rgb(222, 165, 255))
-            setPadding(3, 10, 3, 5)
-        })
-        fun linhaMedia(rotulo: String, valores: List<Double>, cor: Int) {
-            val valor = media(valores)
-            painelFaixas.addView(TextView(this).apply {
-                text = "$rotulo  •  " + (valor?.let { String.format(Locale.US, "%.2fx", it) } ?: "Aguardando dados")
-                textSize = 12f
-                setTypeface(null, android.graphics.Typeface.BOLD)
-                setTextColor(cor)
-                setPadding(8, 7, 8, 7)
-                background = cartao(Color.rgb(29, 37, 58))
-            })
-        }
-        linhaMedia("2x ↓ ANTERIOR ABAIXO DE 2x", abaixo, corMediaAbaixo)
-        linhaMedia("2x ↑ ANTERIOR ≥ 2x", acima, corMediaAcima)
-        painelFaixas.addView(TextView(this).apply {
-            text = "↓ = metade .00–.49  •  ↑ = metade .50–.99\nA média considera resultados de 2x a 9,99x, conforme a rodada anterior."
+            text = "↓ = metade .00–.49  •  ↑ = metade .50–.99\nMédia individual calculada nas últimas 35 casas para cada faixa e comportamento."
             textSize = 9f
             setTextColor(Color.rgb(155, 169, 198))
             setPadding(4, 6, 4, 2)
