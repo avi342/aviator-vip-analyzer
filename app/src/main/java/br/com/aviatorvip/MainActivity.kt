@@ -1118,7 +1118,7 @@ private fun atualizarPainelVisual() {
             val seta = if (d.metadeBaixa) "↓" else "↑"
             val cor = if (d.comportamento == "ACIMA") Color.rgb(90, 235, 125) else Color.rgb(255, 211, 82)
             painelFaixas.addView(TextView(this).apply {
-                text = "${d.faixa}x ${seta}   •   ${d.repeticoes} ocorrências"
+                text = "${d.faixa}x ${seta}"
                 textSize = 15f
                 setTypeface(null, android.graphics.Typeface.BOLD)
                 setTextColor(Color.WHITE)
