@@ -1118,21 +1118,12 @@ private fun atualizarPainelVisual() {
             val seta = if (d.metadeBaixa) "↓" else "↑"
             val cor = if (d.comportamento == "ACIMA") Color.rgb(90, 235, 125) else Color.rgb(255, 211, 82)
             painelFaixas.addView(TextView(this).apply {
-                text = "${d.faixa}x ${seta}"
-                textSize = 15f
-                setTypeface(null, android.graphics.Typeface.BOLD)
-                setTextColor(Color.WHITE)
-                setPadding(10, 9, 10, 2)
-                background = cartao(Color.rgb(29, 37, 58))
-            })
-            painelFaixas.addView(TextView(this).apply {
-                val mediaTexto = d.media?.let { String.format(Locale.US, "MÉDIA %.2fx", it) } ?: "MÉDIA aguardando dados"
-                text = "ANTERIOR ${d.comportamento}  •  $mediaTexto"
-                textSize = 11f
+                val mediaTexto = d.media?.let { String.format(Locale.US, "MÉDIA %.2fx", it) } ?: "MÉDIA --"
+                text = "${d.faixa}x ${seta}  —  ${d.repeticoes}x ${d.comportamento}  •  $mediaTexto"
+                textSize = 12f
                 setTypeface(null, android.graphics.Typeface.BOLD)
                 setTextColor(cor)
-                setPadding(10, 1, 10, 9)
-                background = cartao(Color.rgb(29, 37, 58))
+                setPadding(5, 3, 5, 3)
             })
         }
         painelFaixas.addView(TextView(this).apply {
