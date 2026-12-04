@@ -43,6 +43,7 @@ private lateinit var historico: LinearLayout
     private lateinit var painelFrequencia: TextView
     private lateinit var painelReacoes: TextView
     private lateinit var painelPadraoCores: TextView
+    private lateinit var painelFaixas: LinearLayout
     private data class Reacao(val alvo: Double, val antes: List<Double>, val depois: MutableList<Double>)
     private val reacoes = mutableListOf<Reacao>()
     private var historicoExpandido = false
@@ -269,9 +270,15 @@ private var primeiraLeituraOCR = true
             typeface = android.graphics.Typeface.MONOSPACE
             background = cartao(Color.rgb(22, 25, 38))
         }
+        painelFaixas = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(5, 4, 5, 4)
+            background = cartao(Color.rgb(22, 25, 38))
+        }
         painelCompleto = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.VISIBLE
+            addView(painelFaixas, margem())
             addView(painelPadraoCores, margem())
             addView(quadroPadroes, margem())
         }
@@ -1028,6 +1035,70 @@ private fun atualizarPainelVisual() {
         padroes.forEach { p -> linhas += p.third + ": " + (ocorrencias[p.third] ?: 0) + "x" }
         linhas += "Rosa (10x+) reinicia a formação. Azul <2x • Roxo 2–9,99x."
         painelPadraoCores.text = linhas.joinToString("\n")
+        atualizarPainelFaixas30(janela)
+    }
+
+    // Destaca somente comportamentos repetidos: a faixa do resultado e a categoria
+    // (<2x ou >=2x) da rodada imediatamente anterior. Valores exatos podem variar.
+    private fun atualizarPainelFaixas30(janela: List<Double>) {
+        if (!::painelFaixas.isInitialized) return
+        painelFaixas.removeAllViews()
+        painelFaixas.addView(TextView(this).apply {
+            text = "FAIXAS • 30 CASAS"
+            textSize = 11f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(Color.rgb(210, 125, 255))
+            setPadding(3, 1, 3, 3)
+        })
+        data class Destaque(val faixa: Int, val metadeBaixa: Boolean, val anteriorAbaixo: Int, val anteriorAcima: Int) {
+            val repeticoes: Int get() = maxOf(anteriorAbaixo, anteriorAcima)
+            val comportamento: String get() = if (anteriorAcima > anteriorAbaixo) "ACIMA" else "ABAIXO"
+        }
+        val destaques = mutableListOf<Destaque>()
+        if (janela.size >= 2) {
+            val faixas = janela.indices.drop(1).map { janela[it].toInt() }.filter { it >= 2 }.distinct().sorted()
+            for (faixa in faixas) {
+                for (metadeBaixa in listOf(true, false)) {
+                    var anteriorAbaixo = 0
+                    var anteriorAcima = 0
+                    for (i in 1 until janela.size) {
+                        val valor = janela[i]
+                        val pertence = if (metadeBaixa) {
+                            valor >= faixa.toDouble() && valor < faixa + 0.50
+                        } else {
+                            valor >= faixa + 0.50 && valor < faixa + 1.0
+                        }
+                        if (pertence) {
+                            if (janela[i - 1] < 2.0) anteriorAbaixo++ else anteriorAcima++
+                        }
+                    }
+                    val destaque = Destaque(faixa, metadeBaixa, anteriorAbaixo, anteriorAcima)
+                    if (destaque.repeticoes >= 2 && destaque.anteriorAbaixo != destaque.anteriorAcima) {
+                        destaques.add(destaque)
+                    }
+                }
+            }
+        }
+        val ordenados = destaques.sortedWith(compareByDescending<Destaque> { it.repeticoes }.thenBy { it.faixa }).take(4)
+        if (ordenados.isEmpty()) {
+            painelFaixas.addView(TextView(this).apply {
+                text = "Aguardando comportamento repetido"
+                textSize = 10f
+                setTextColor(Color.LTGRAY)
+                setPadding(3, 2, 3, 2)
+            })
+            return
+        }
+        ordenados.forEach { d ->
+            painelFaixas.addView(TextView(this).apply {
+                val seta = if (d.metadeBaixa) "↓" else "↑"
+                text = "${d.faixa}x ${seta}  —  ${d.repeticoes}x ${d.comportamento}"
+                textSize = 12f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(if (d.comportamento == "ACIMA") Color.rgb(90, 235, 95) else Color.rgb(255, 205, 55))
+                setPadding(5, 3, 5, 3)
+            })
+        }
     }
 
     private fun atualizarFrequencia() {
