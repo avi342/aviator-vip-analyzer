@@ -279,7 +279,6 @@ private var primeiraLeituraOCR = true
             orientation = LinearLayout.VERTICAL
             visibility = View.VISIBLE
             addView(painelFaixas, margem())
-            addView(painelPadraoCores, margem())
             addView(quadroPadroes, margem())
         }
         // Somente a análise azul/roxo e os painéis de repetição de Rosa/minutos ficam visíveis.
