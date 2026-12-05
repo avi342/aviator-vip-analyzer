@@ -1587,26 +1587,48 @@ private fun atualizarPainelEstrategia() {
 
     }
 
-    // Radar adaptativo: só chama quebra quando uma continuação já observada se desvia.
-    private data class RadarCiclo(val multiplicador: Double, val tokens: List<String>, val quebras: Int)
-    private data class RadarAtual(val tokens: List<String>, val quebras: Int, val corAtual: Int)
+    // Padrões extraídos do gráfico enviado: A = azul (<2x), R = roxo (2x a 9,99x).
+    // Cada sequência é contada uma vez por ocorrência dentro do intervalo entre rosas.
+    private data class RadarCiclo(val multiplicador: Double, val tokens: List<String>, val padroes: Int)
+    private data class RadarAtual(val tokens: List<String>, val padroes: Int, val corAtual: Int)
+
+    private val padroesRadar = listOf(
+        listOf("R2", "A3", "R1", "A4"),
+        listOf("R4", "A1", "R1", "A1"),
+        listOf("R3", "A6", "R2", "A2"),
+        listOf("R1", "A3", "R1", "A1")
+    )
+
+    private fun contarPadroesRadar(blocos: List<String>): Int {
+        var total = 0
+        padroesRadar.forEach { padrao ->
+            if (blocos.size >= padrao.size) {
+                for (inicio in 0..(blocos.size - padrao.size)) {
+                    if (blocos.subList(inicio, inicio + padrao.size) == padrao) total++
+                }
+            }
+        }
+        return total
+    }
 
     private fun calcularRadarQuebras(): Pair<List<RadarCiclo>, RadarAtual> {
         val cronologico = resultados.asReversed()
-        val ciclosTokens = mutableListOf<MutableList<String>>()
+        val ciclosTokens = mutableListOf<List<String>>()
         val ciclosMult = mutableListOf<Double>()
         var tokens = mutableListOf<String>()
         var cor: Int? = null
         var quantidade = 0
         fun fecharBloco() {
-            if (quantidade > 0 && cor != null) tokens.add((if (cor == 0) "A" else "R") + quantidade)
+            if (quantidade > 0 && cor != null) {
+                tokens.add((if (cor == 0) "A" else "R") + quantidade)
+            }
             quantidade = 0
         }
         cronologico.forEach { valor ->
             val categoria = categoriaValidador(valor)
             if (categoria == 2) {
                 fecharBloco()
-                ciclosTokens.add(tokens)
+                ciclosTokens.add(tokens.toList())
                 ciclosMult.add(valor)
                 tokens = mutableListOf()
                 cor = null
@@ -1616,44 +1638,17 @@ private fun atualizarPainelEstrategia() {
                 quantidade++
             }
         }
-        // O bloco aberto continua visível no ciclo atual, mas só é avaliado quando termina.
         val corAtual = cor ?: -1
-        val tokensAbertos = tokens.toMutableList()
-        val tokensFechados = tokens.toList()
-        val ciclosCompletos = ciclosTokens.mapIndexed { idx, lista ->
-            val quebras = contarQuebrasRadar(ciclosTokens.take(idx + 1).map { it.toList() }, lista.size)
-            RadarCiclo(ciclosMult[idx], lista.toList(), quebras)
+        val blocosFechados = tokens.toList()
+        val exibicaoAtual = tokens.toMutableList()
+        if (quantidade > 0 && cor != null) {
+            exibicaoAtual.add((if (cor == 0) "A" else "R") + quantidade)
         }
-        val quebrasAtual = contarQuebrasRadar(ciclosTokens.map { it.toList() } + listOf(tokensFechados), tokensFechados.size)
-        val atual = RadarAtual(tokensAbertos, quebrasAtual, corAtual)
-        return ciclosCompletos.takeLast(100) to atual
-    }
-
-    private fun contarQuebrasRadar(historico: List<List<String>>, tamanhoAtual: Int): Int {
-        if (historico.isEmpty()) return 0
-        val atual = historico.last()
-        var total = 0
-        for (i in 2 until tamanhoAtual.coerceAtMost(atual.size)) {
-            val contextoA = atual[i - 2]
-            val contextoB = atual[i - 1]
-            val observado = atual[i]
-            val previsoes = mutableMapOf<String, Int>()
-            for (ciclo in historico.dropLast(1)) {
-                for (j in 2 until ciclo.size) {
-                    if (ciclo[j - 2] == contextoA && ciclo[j - 1] == contextoB) {
-                        val proximo = ciclo[j]
-                        previsoes[proximo] = (previsoes[proximo] ?: 0) + 1
-                    }
-                }
-            }
-            val esperado = previsoes.maxByOrNull { it.value }
-            val ocorrencias = previsoes.values.sum()
-            if (esperado != null && ocorrencias >= 2 &&
-                esperado.value.toDouble() / ocorrencias >= 0.60 &&
-                observado != esperado.key
-            ) total++
-        }
-        return total
+        val ciclos = ciclosTokens.mapIndexed { idx, lista ->
+            RadarCiclo(ciclosMult[idx], lista, contarPadroesRadar(lista))
+        }.takeLast(100)
+        val atual = RadarAtual(exibicaoAtual, contarPadroesRadar(blocosFechados), corAtual)
+        return ciclos to atual
     }
 
     private fun atualizarRadarQuebras() {
@@ -1669,26 +1664,26 @@ private fun atualizarPainelEstrategia() {
                 setPadding(2, 2, 2, 2)
             })
         }
-        texto("RADAR DE QUEBRAS", Color.rgb(245, 190, 90), 14f, true)
+        texto("RADAR DE PADRÕES ENTRE ROSAS", Color.rgb(245, 190, 90), 14f, true)
         val atualCor = when (atual.corAtual) {
             0 -> Color.rgb(70,165,245)
             1 -> Color.rgb(160,115,245)
             else -> Color.LTGRAY
         }
         val sequenciaAtual = atual.tokens.joinToString("  ") { it }
-        texto("CICLO ATUAL  •  Quebras: ${atual.quebras}", Color.WHITE, 12f, true)
+        texto("CICLO ATUAL  •  Padrões encontrados: ${atual.padroes}", Color.WHITE, 12f, true)
         texto(if (sequenciaAtual.isBlank()) "Aguardando blocos azul/roxo..." else sequenciaAtual, atualCor, 11f)
-        texto("ÚLTIMOS 4 CICLOS  •  até 100 guardados no histórico", Color.LTGRAY, 10f, true)
+        texto("ÚLTIMOS 4 INTERVALOS ENTRE ROSAS  •  até 100 guardados", Color.LTGRAY, 10f, true)
         if (ciclos.isEmpty()) {
             texto("Ainda não há ciclo encerrado por resultado 10x+.", Color.LTGRAY, 10f)
         } else {
             ciclos.takeLast(4).asReversed().forEachIndexed { index, ciclo ->
                 val seq = ciclo.tokens.joinToString(" ") { it }.ifBlank { "sem blocos" }
-                texto("${index + 1}. ${String.format(Locale.US, "%.2f", ciclo.multiplicador)}x  •  ${ciclo.quebras} quebras", Color.WHITE, 11f, true)
+                texto("${index + 1}. Rosa ${String.format(Locale.US, "%.2f", ciclo.multiplicador)}x  •  ${ciclo.padroes} padrões", Color.WHITE, 11f, true)
                 texto(seq, Color.rgb(175,185,205), 10f)
             }
         }
-        texto("Quebra = desvio de continuação repetida (não simples troca azul/roxo).", Color.DKGRAY, 9f)
+        texto("Padrões: R2-A3-R1-A4 | R4-A1-R1-A1 | R3-A6-R2-A2 | R1-A3-R1-A1", Color.DKGRAY, 9f)
     }
 
     private data class EstatisticaPadrao(val ocorrencias:Int,val vitorias:Int,val derrotas:Int,val semGale:Int,val porGale:List<Int>,val maiorSequencia:Int) {
