@@ -44,6 +44,7 @@ private lateinit var historico: LinearLayout
     private lateinit var painelReacoes: TextView
     private lateinit var painelPadraoCores: TextView
     private lateinit var painelFaixas: LinearLayout
+    private lateinit var quadroRadarQuebras: LinearLayout
     private data class Reacao(val alvo: Double, val antes: List<Double>, val depois: MutableList<Double>)
     private val reacoes = mutableListOf<Reacao>()
     private var historicoExpandido = false
@@ -258,6 +259,11 @@ private var primeiraLeituraOCR = true
             setPadding(4, 3, 4, 3)
             setBackgroundColor(Color.BLACK)
         }
+        quadroRadarQuebras = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(7, 6, 7, 6)
+            background = cartao(Color.rgb(18, 23, 39))
+        }
         botaoPainelCompleto = Button(this).apply {
             text = "MOSTRAR RESTANTE DO PAINEL"
             textSize = 10f
@@ -302,6 +308,7 @@ private var primeiraLeituraOCR = true
         painelCompleto = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.VISIBLE
+            addView(quadroRadarQuebras, margem())
             addView(painelFaixas, margem())
             addView(quadroPadroes, margem())
         }
@@ -323,6 +330,7 @@ private var primeiraLeituraOCR = true
         atualizarGrade()
         avaliarEstrategia()
         atualizarBibliotecaPadroes()
+        atualizarRadarQuebras()
         atualizarFrequencia()
         atualizarReacoes()
         atualizarPadraoCores30()
@@ -540,6 +548,7 @@ private fun processarOCR(texto: String) {
             atualizarGrade()
             avaliarEstrategia()
             atualizarBibliotecaPadroes()
+            atualizarRadarQuebras()
             atualizarFrequencia()
             atualizarReacoes()
             atualizarPadraoCores30()
@@ -586,11 +595,13 @@ private fun processarOCR(texto: String) {
         marcasTempo.add(0, System.currentTimeMillis())
         atualizarMonitoramentoVip(valor)
         salvar()
+        atualizarRadarQuebras()
         atualizarHistorico()
         atualizarContadorDezX()
         atualizarGrade()
         avaliarEstrategia()
         atualizarBibliotecaPadroes()
+        atualizarRadarQuebras()
         atualizarFrequencia()
         atualizarReacoes()
         atualizarPadraoCores30()
@@ -1574,6 +1585,110 @@ private fun atualizarPainelEstrategia() {
 
 
 
+    }
+
+    // Radar adaptativo: só chama quebra quando uma continuação já observada se desvia.
+    private data class RadarCiclo(val multiplicador: Double, val tokens: List<String>, val quebras: Int)
+    private data class RadarAtual(val tokens: List<String>, val quebras: Int, val corAtual: Int)
+
+    private fun calcularRadarQuebras(): Pair<List<RadarCiclo>, RadarAtual> {
+        val cronologico = resultados.asReversed()
+        val ciclosTokens = mutableListOf<MutableList<String>>()
+        val ciclosMult = mutableListOf<Double>()
+        var tokens = mutableListOf<String>()
+        var cor: Int? = null
+        var quantidade = 0
+        fun fecharBloco() {
+            if (quantidade > 0 && cor != null) tokens.add((if (cor == 0) "A" else "R") + quantidade)
+            quantidade = 0
+        }
+        cronologico.forEach { valor ->
+            val categoria = categoriaValidador(valor)
+            if (categoria == 2) {
+                fecharBloco()
+                ciclosTokens.add(tokens)
+                ciclosMult.add(valor)
+                tokens = mutableListOf()
+                cor = null
+            } else {
+                if (cor != null && cor != categoria) fecharBloco()
+                cor = categoria
+                quantidade++
+            }
+        }
+        // O bloco aberto continua visível no ciclo atual, mas só é avaliado quando termina.
+        val corAtual = cor ?: -1
+        val tokensAbertos = tokens.toMutableList()
+        val tokensFechados = tokens.toList()
+        val ciclosCompletos = ciclosTokens.mapIndexed { idx, lista ->
+            val quebras = contarQuebrasRadar(ciclosTokens.take(idx + 1).map { it.toList() }, lista.size)
+            RadarCiclo(ciclosMult[idx], lista.toList(), quebras)
+        }
+        val quebrasAtual = contarQuebrasRadar(ciclosTokens.map { it.toList() } + listOf(tokensFechados), tokensFechados.size)
+        val atual = RadarAtual(tokensAbertos, quebrasAtual, corAtual)
+        return ciclosCompletos.takeLast(100) to atual
+    }
+
+    private fun contarQuebrasRadar(historico: List<List<String>>, tamanhoAtual: Int): Int {
+        if (historico.isEmpty()) return 0
+        val atual = historico.last()
+        var total = 0
+        for (i in 2 until tamanhoAtual.coerceAtMost(atual.size)) {
+            val contextoA = atual[i - 2]
+            val contextoB = atual[i - 1]
+            val observado = atual[i]
+            val previsoes = mutableMapOf<String, Int>()
+            for (ciclo in historico.dropLast(1)) {
+                for (j in 2 until ciclo.size) {
+                    if (ciclo[j - 2] == contextoA && ciclo[j - 1] == contextoB) {
+                        val proximo = ciclo[j]
+                        previsoes[proximo] = (previsoes[proximo] ?: 0) + 1
+                    }
+                }
+            }
+            val esperado = previsoes.maxByOrNull { it.value }
+            val ocorrencias = previsoes.values.sum()
+            if (esperado != null && ocorrencias >= 2 &&
+                esperado.value.toDouble() / ocorrencias >= 0.60 &&
+                observado != esperado.key
+            ) total++
+        }
+        return total
+    }
+
+    private fun atualizarRadarQuebras() {
+        if (!::quadroRadarQuebras.isInitialized) return
+        quadroRadarQuebras.removeAllViews()
+        val (ciclos, atual) = calcularRadarQuebras()
+        fun texto(valor: String, cor: Int = Color.WHITE, tamanho: Float = 11f, bold: Boolean = false) {
+            quadroRadarQuebras.addView(TextView(this).apply {
+                text = valor
+                textSize = tamanho
+                setTextColor(cor)
+                if (bold) setTypeface(null, android.graphics.Typeface.BOLD)
+                setPadding(2, 2, 2, 2)
+            })
+        }
+        texto("RADAR DE QUEBRAS", Color.rgb(245, 190, 90), 14f, true)
+        val atualCor = when (atual.corAtual) {
+            0 -> Color.rgb(70,165,245)
+            1 -> Color.rgb(160,115,245)
+            else -> Color.LTGRAY
+        }
+        val sequenciaAtual = atual.tokens.joinToString("  ") { it }
+        texto("CICLO ATUAL  •  Quebras: ${atual.quebras}", Color.WHITE, 12f, true)
+        texto(if (sequenciaAtual.isBlank()) "Aguardando blocos azul/roxo..." else sequenciaAtual, atualCor, 11f)
+        texto("ÚLTIMOS 4 CICLOS  •  até 100 guardados no histórico", Color.LTGRAY, 10f, true)
+        if (ciclos.isEmpty()) {
+            texto("Ainda não há ciclo encerrado por resultado 10x+.", Color.LTGRAY, 10f)
+        } else {
+            ciclos.takeLast(4).asReversed().forEachIndexed { index, ciclo ->
+                val seq = ciclo.tokens.joinToString(" ") { it }.ifBlank { "sem blocos" }
+                texto("${index + 1}. ${String.format(Locale.US, "%.2f", ciclo.multiplicador)}x  •  ${ciclo.quebras} quebras", Color.WHITE, 11f, true)
+                texto(seq, Color.rgb(175,185,205), 10f)
+            }
+        }
+        texto("Quebra = desvio de continuação repetida (não simples troca azul/roxo).", Color.DKGRAY, 9f)
     }
 
     private data class EstatisticaPadrao(val ocorrencias:Int,val vitorias:Int,val derrotas:Int,val semGale:Int,val porGale:List<Int>,val maiorSequencia:Int) {
