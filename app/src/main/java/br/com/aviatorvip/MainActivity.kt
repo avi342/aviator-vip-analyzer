@@ -1119,7 +1119,7 @@ private fun atualizarPainelVisual() {
             val cor = if (d.comportamento == "ACIMA") Color.rgb(90, 235, 125) else Color.rgb(255, 211, 82)
             painelFaixas.addView(TextView(this).apply {
                 val mediaTexto = d.media?.let { String.format(Locale.US, "MÉDIA %.2fx", it) } ?: "MÉDIA --"
-                text = "${d.faixa}x ${seta}  —  ${d.repeticoes}x ${d.comportamento}  •  $mediaTexto"
+                text = "${d.faixa}x ${seta}  —  ANTERIOR ${d.comportamento}  •  $mediaTexto"
                 textSize = 12f
                 setTypeface(null, android.graphics.Typeface.BOLD)
                 setTextColor(cor)
