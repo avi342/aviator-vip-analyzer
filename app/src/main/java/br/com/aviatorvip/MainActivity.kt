@@ -140,20 +140,44 @@ private var primeiraLeituraOCR = true
             text = "↻ RESET"
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity)
-                    .setTitle("Zerar gráfico em tempo real?")
-                    .setMessage("O gráfico começará novamente a partir de agora. As análises dos últimos 60 minutos, estratégias, Radar e histórico de até 2.000 rodadas serão preservados.")
-                    .setNegativeButton("Cancelar", null)
-                    .setPositiveButton("ZERAR GRÁFICO") { _, _ ->
+                    .setTitle("APAGAR TODO O HISTÓRICO?")
+                    .setMessage("Esta ação apagará todos os multiplicadores registrados, análises, médias, contadores, gatilhos, reações e ciclos do Radar de TODOS os jogos. Não será possível recuperar esses dados.")
+                    .setNegativeButton("CANCELAR", null)
+                    .setPositiveButton("APAGAR TUDO") { _, _ ->
+                        stopService(Intent(this@MainActivity, ScreenCaptureService::class.java))
+                        val prefs = getSharedPreferences("aviator", MODE_PRIVATE)
+                        val editor = prefs.edit()
+                        prefs.all.keys.filter { chave ->
+                            chave == "resultados" || chave == "horarios_resultados" ||
+                            chave == "tempos_resultados" || chave == "reacoes_3x" ||
+                            chave.endsWith("_resultados") || chave.endsWith("_horarios") ||
+                            chave.endsWith("_tempos") || chave.endsWith("_round_ids") ||
+                            chave.startsWith("reacoes_3x_") || chave.startsWith("radar") ||
+                            chave.startsWith("vip_") || chave.startsWith("radar_quebras")
+                        }.forEach { editor.remove(it) }
+                        editor.putLong("grafico_inicio_tempo_real", System.currentTimeMillis())
+                        editor.apply()
+                        resultados.clear()
+                        horarios.clear()
+                        marcasTempo.clear()
+                        reacoes.clear()
+                        candidatoOCR = null
+                        leiturasDoCandidato = 0
+                        rodadaRegistrada = false
+                        historicoExpandido = false
                         inicioGraficoTempoReal = System.currentTimeMillis()
                         iniciarNovaSessaoAnalise()
-                        getSharedPreferences("aviator", MODE_PRIVATE).edit()
-                            .putLong("grafico_inicio_tempo_real", inicioGraficoTempoReal)
-                            .apply()
-                        historicoExpandido = false
+                        salvar()
+                        salvarReacoes()
+                        atualizarHistorico()
                         atualizarGrade()
                         atualizarFrequencia()
                         atualizarContadorDezX()
-                        status.text = "Gráfico e análises zerados. Histórico geral preservado."
+                        avaliarEstrategia()
+                        atualizarBibliotecaPadroes()
+                        atualizarReacoes()
+                        atualizarPadraoCores30()
+                        status.text = "Tudo apagado. Histórico e análises reiniciados."
                     }.show()
             }
             estilizarBotao(this, Color.rgb(85, 35, 45), Color.rgb(245, 90, 130))
