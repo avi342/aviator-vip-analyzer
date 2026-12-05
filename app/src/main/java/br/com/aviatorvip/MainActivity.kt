@@ -1681,7 +1681,6 @@ private fun atualizarPainelEstrategia() {
             texto("Ainda não há ciclo encerrado por resultado 10x+.", Color.LTGRAY, 10f)
         } else {
             ciclos.takeLast(4).asReversed().forEachIndexed { index, ciclo ->
-                val seq = ciclo.tokens.joinToString(" ") { it }.ifBlank { "sem blocos" }
                 texto("${index + 1}. Rosa ${String.format(Locale.US, "%.2f", ciclo.multiplicador)}x  •  ${ciclo.quebras} quebras", Color.WHITE, 11f, true)
                 texto(ciclo.ultimoPadrao, Color.rgb(175,185,205), 10f)
             }
