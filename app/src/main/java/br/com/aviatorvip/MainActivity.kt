@@ -45,6 +45,7 @@ private lateinit var historico: LinearLayout
     private lateinit var painelPadraoCores: TextView
     private lateinit var painelFaixas: LinearLayout
     private lateinit var quadroRadarQuebras: LinearLayout
+    private lateinit var painelRobo: TextView
     private data class Reacao(val alvo: Double, val antes: List<Double>, val depois: MutableList<Double>)
     private val reacoes = mutableListOf<Reacao>()
     private var historicoExpandido = false
@@ -57,6 +58,7 @@ private lateinit var historico: LinearLayout
         override fun run() {
             atualizarContadorDezX()
             atualizarBibliotecaPadroes()
+            atualizarRobo()
             atualizadorMinutos.postDelayed(this, 1000L)
         }
     }
@@ -305,6 +307,16 @@ private var primeiraLeituraOCR = true
             setPadding(10, 9, 10, 9)
             background = cartao(Color.rgb(18, 23, 39))
         }
+        painelRobo = TextView(this).apply {
+            text = "ROBÔ 3x+ • analisando histórico..."
+            textSize = 11f
+            setTextColor(Color.WHITE)
+            setPadding(7, 6, 7, 6)
+            typeface = android.graphics.Typeface.MONOSPACE
+            background = cartao(Color.rgb(18, 30, 42))
+        }
+        tela.addView(painelRobo, margem())
+
         painelCompleto = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.VISIBLE
@@ -334,6 +346,7 @@ private var primeiraLeituraOCR = true
         atualizarFrequencia()
         atualizarReacoes()
         atualizarPadraoCores30()
+        atualizarRobo()
         atualizadorMinutos.post(atualizarMinutosRunnable)
 
     }
@@ -1070,6 +1083,7 @@ private fun atualizarPainelVisual() {
         linhas += "Rosa (10x+) reinicia a formação. Azul <2x • Roxo 2–9,99x."
         painelPadraoCores.text = linhas.joinToString("\n")
         atualizarPainelFaixas30(janela)
+        atualizarRobo()
     }
 
     // Destaca somente comportamentos repetidos: a faixa do resultado e a categoria
@@ -1167,6 +1181,97 @@ private fun atualizarPainelVisual() {
             setTextColor(Color.rgb(155, 169, 198))
             setPadding(4, 6, 4, 2)
         })
+    }
+
+    private data class SinalRobo(val nome: String, val casos: Int, val acertos: Int) {
+        val taxa: Int get() = if (casos == 0) 0 else acertos * 100 / casos
+        val ativo: Boolean get() = casos >= 5 && taxa >= 55
+    }
+
+    // Módulos independentes: cada padrão é comparado com ocorrências anteriores e o resultado seguinte.
+    private fun atualizarRobo() {
+        if (!::painelRobo.isInitialized) return
+        val serie = resultados.asReversed()
+        val tempos = marcasTempo.asReversed()
+        if (serie.size < 12) {
+            painelRobo.text = "ROBÔ 3x+ • aguardando histórico suficiente (${serie.size}/12)"
+            painelRobo.setTextColor(Color.LTGRAY)
+            return
+        }
+        val sinais = mutableListOf<SinalRobo>()
+
+        // 1. Reações: assinatura de cores/faixas das últimas cinco casas.
+        val atual5 = serie.takeLast(5)
+        val assinaturaAtual = assinatura(atual5)
+        var casos = 0
+        var acertos = 0
+        for (i in 0 until serie.size - 5) {
+            val janela = serie.subList(i, i + 5)
+            val assinaturaHist = assinatura(janela)
+            val distancia = assinaturaAtual.indices.sumOf { k -> kotlin.math.abs(assinaturaAtual[k] - assinaturaHist[k]) }
+            if (distancia <= 2) { casos++; if (serie[i + 5] >= 3.0) acertos++ }
+        }
+        sinais += SinalRobo("Reações semelhantes", casos, acertos)
+
+        // 2. Padrão de cores desde a última rosa.
+        val inicioRosa = serie.indexOfLast { it >= 10.0 }
+        val atualCores = serie.drop(inicioRosa + 1).map { categoriaValidador(it) }.takeLast(5)
+        casos = 0; acertos = 0
+        if (atualCores.size >= 2) {
+            for (i in 0 until serie.size - atualCores.size) {
+                val padraoHist = (i until i + atualCores.size).map { categoriaValidador(serie[it]) }
+                val temRosaNoMeio = (i until i + atualCores.size).any { serie[it] >= 10.0 }
+                if (!temRosaNoMeio && padraoHist == atualCores && serie[i + atualCores.size] < 10.0) {
+                    casos++; if (serie[i + atualCores.size] >= 3.0) acertos++
+                }
+            }
+        }
+        sinais += SinalRobo("Padrão de cores", casos, acertos)
+
+        // 3. Posição atual após a última rosa comparada às posições históricas.
+        val casaAtual = if (inicioRosa >= 0) serie.lastIndex - inicioRosa else -1
+        casos = 0; acertos = 0
+        if (casaAtual in 1..20) {
+            for (i in 0 until serie.lastIndex) {
+                if (serie[i] >= 10.0 && i + casaAtual < serie.size) {
+                    val outraRosaAntes = (i + 1 until i + casaAtual).any { serie[it] >= 10.0 }
+                    if (!outraRosaAntes) { casos++; if (serie[i + casaAtual] >= 3.0) acertos++ }
+                }
+            }
+        }
+        sinais += SinalRobo("Casas após 10x+", casos, acertos)
+
+        // 4. Minutos decorridos desde a última rosa comparados aos intervalos entre rosas anteriores.
+        val ultimoTempo = if (inicioRosa >= 0) tempos.getOrNull(inicioRosa) ?: 0L else 0L
+        val minutoAtual = if (ultimoTempo > 0L) ((System.currentTimeMillis() - ultimoTempo) / 60000L).toInt() else -1
+        casos = 0; acertos = 0
+        if (minutoAtual in 1..60) {
+            val rosas = serie.indices.filter { serie[it] >= 10.0 }
+            for (j in 1 until rosas.size) {
+                val idxAnterior = rosas[j - 1]; val idxRosa = rosas[j]
+                val t0 = tempos.getOrNull(idxAnterior) ?: 0L; val t1 = tempos.getOrNull(idxRosa) ?: 0L
+                if (t0 > 0L && t1 > t0 && ((t1 - t0) / 60000L).toInt() == minutoAtual && idxRosa + 1 < serie.size) {
+                    casos++; if (serie[idxRosa + 1] >= 3.0) acertos++
+                }
+            }
+        }
+        sinais += SinalRobo("Intervalo entre 10x+", casos, acertos)
+
+        val ativos = sinais.filter { it.ativo }
+        val linhas = mutableListOf<String>()
+        if (ativos.isEmpty()) {
+            linhas += "ROBÔ 3x+ • NENHUMA OPORTUNIDADE ATIVA"
+            linhas += "Nenhum módulo atingiu a amostra e a frequência mínima."
+        } else {
+            linhas += if (ativos.size >= 2) "ROBÔ 3x+ • CONVERGÊNCIA: ${ativos.size} ANÁLISES" else "ROBÔ 3x+ • SINAL INDIVIDUAL"
+            ativos.forEach { linhas += "• ${it.nome}: ${it.taxa}% (${it.acertos}/${it.casos})" }
+            linhas += if (ativos.size >= 2) "Mais de uma análise coincide." else "Somente uma análise disparou."
+        }
+        linhas += "------------------------------"
+        sinais.forEach { s -> linhas += "${s.nome}: ${s.taxa}% • ${s.acertos}/${s.casos}" + if (s.ativo) " • ATIVO" else "" }
+        linhas += "Alvo: próxima rodada >=3x. Histórico não garante resultado."
+        painelRobo.text = linhas.joinToString("\n")
+        painelRobo.setTextColor(if (ativos.size >= 2) Color.rgb(100, 240, 150) else if (ativos.size == 1) Color.rgb(255, 210, 90) else Color.LTGRAY)
     }
 
     private fun atualizarFrequencia() {
