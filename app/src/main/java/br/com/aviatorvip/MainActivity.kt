@@ -1232,158 +1232,145 @@ private fun atualizarPainelVisual() {
         if (!::painelRobo.isInitialized) return
         val serie = resultados.asReversed()
         val tempos = marcasTempo.asReversed()
-        if (serie.size < 12) {
-            painelRobo.text = "ROBÔ 3x+ • aguardando histórico suficiente (${serie.size}/12)"
+        if (serie.size < 30 || tempos.size != serie.size) {
+            painelRobo.text = "ROBÔ 3x+ • aprendendo histórico (" + serie.size + "/30 rodadas)"
             painelRobo.setTextColor(Color.LTGRAY)
             return
         }
-
-        val sinais = mutableListOf<SinalRobo>()
-
-        // 1) Reações: perfil das últimas cinco rodadas, com margem aprendida pela dispersão histórica.
-        val atual5 = serie.takeLast(5)
-        val assinaturaAtual = assinatura(atual5)
-        val janelasAssinatura = (0 until serie.size - 5).map { i ->
-            assinatura(serie.subList(i, i + 5))
+        data class Amostra(val casos: Int, val acertos: Int) {
+            val taxa: Int get() = if (casos == 0) 0 else acertos * 100 / casos
         }
-        val distanciasReacao = janelasAssinatura.map { hist ->
-            assinaturaAtual.indices.sumOf { k -> kotlin.math.abs(assinaturaAtual[k] - hist[k]) }
+        val amostras = mutableListOf<Pair<String, Amostra>>()
+        fun registrar(nome: String, casos: Int, acertos: Int) { amostras += nome to Amostra(casos, acertos) }
+        fun medianaLocal(v: List<Int>): Double {
+            if (v.isEmpty()) return 0.0
+            val s = v.sorted(); val m = s.size / 2
+            return if (s.size % 2 == 0) (s[m - 1] + s[m]) / 2.0 else s[m].toDouble()
         }
-        val toleranciaReacao = toleranciaAprendida(distanciasReacao, 1, 5)
+        fun margemAprendida(v: List<Int>, piso: Int, teto: Int): Int {
+            if (v.size < 5) return piso
+            val centro = medianaLocal(v)
+            val mad = medianaLocal(v.map { kotlin.math.abs(it - centro).toInt() })
+            return kotlin.math.ceil((mad * 1.4826).coerceAtLeast(piso.toDouble())).toInt().coerceIn(piso, teto)
+        }
+        fun cor(v: Double) = categoriaValidador(v)
+        val rosas = serie.indices.filter { serie[it] >= 10.0 }
+
+        // 1. Reações: compara o perfil das últimas cinco rodadas com janelas anteriores.
+        val atual5 = assinatura(serie.takeLast(5))
         var casos = 0
         var acertos = 0
-        for (i in 0 until serie.size - 5) {
-            val janela = serie.subList(i, i + 5)
-            val assinaturaHist = assinatura(janela)
-            val distancia = assinaturaAtual.indices.sumOf { k ->
-                kotlin.math.abs(assinaturaAtual[k] - assinaturaHist[k])
-            }
-            if (distancia <= toleranciaReacao) {
-                casos++
-                if (serie[i + 5] >= 3.0) acertos++
-            }
+        val distReacao = (0 until serie.size - 5).map { i ->
+            val hist = assinatura(serie.subList(i, i + 5))
+            atual5.indices.sumOf { k -> kotlin.math.abs(atual5[k] - hist[k]) }
         }
-        sinais += SinalRobo("Reações semelhantes", casos, acertos)
+        val tolReacao = margemAprendida(distReacao, 1, 3)
+        for (i in 0 until serie.size - 5) {
+            val hist = assinatura(serie.subList(i, i + 5))
+            val d = atual5.indices.sumOf { k -> kotlin.math.abs(atual5[k] - hist[k]) }
+            if (d <= tolReacao) { casos++; if (serie[i + 5] >= 3.0) acertos++ }
+        }
+        registrar("Reações semelhantes", casos, acertos)
 
-        // 2) Cores + quebras: sequência aproximada e comportamento de quebras entre rosas.
-        val inicioRosa = serie.indexOfLast { it >= 10.0 }
-        val atualCores = serie.drop(inicioRosa + 1).map { categoriaValidador(it) }.takeLast(8)
+        // 2. Cores + quebras: valida o padrão e as quebras no mesmo ciclo histórico.
+        val inicioRosa = rosas.lastOrNull() ?: -1
+        val atualCores = if (inicioRosa >= 0) serie.subList(inicioRosa + 1, serie.size).map(::cor).takeLast(8) else emptyList()
         val (ciclosRadar, radarAtual) = calcularRadarQuebras()
         val quebrasHistoricas = ciclosRadar.map { it.quebras }
-        val toleranciaQuebras = toleranciaAprendida(
-            quebrasHistoricas.map { kotlin.math.abs(it - radarAtual.quebras) }, 1, 6
-        )
-        val distanciasCores = mutableListOf<Int>()
+        val tolQuebras = margemAprendida(quebrasHistoricas.map { kotlin.math.abs(it - radarAtual.quebras) }, 1, 5)
+        casos = 0; acertos = 0
         if (atualCores.size >= 2) {
+            val tolCor = maxOf(1, atualCores.size / 3)
             for (i in 0 until serie.size - atualCores.size) {
                 val trecho = serie.subList(i, i + atualCores.size)
                 if (trecho.any { it >= 10.0 }) continue
-                val coresHist = trecho.map { categoriaValidador(it) }
-                distanciasCores += distanciaCores(atualCores, coresHist)
-            }
-        }
-        val toleranciaCores = toleranciaAprendida(distanciasCores, 1, maxOf(1, atualCores.size / 2))
-        casos = 0
-        acertos = 0
-        if (atualCores.size >= 2) {
-            for (i in 0 until serie.size - atualCores.size) {
-                val trecho = serie.subList(i, i + atualCores.size)
-                if (trecho.any { it >= 10.0 }) continue
-                val coresHist = trecho.map { categoriaValidador(it) }
-                if (distanciaCores(atualCores, coresHist) > toleranciaCores) continue
-
-                // Se já há ciclos suficientes, as quebras também precisam ser compatíveis.
-                val rosaSeguinte = (i + atualCores.size until serie.size)
-                    .firstOrNull { serie[it] >= 10.0 }
-                if (rosaSeguinte != null && quebrasHistoricas.size >= 4) {
-                    val cicloHistorico = ciclosRadar.firstOrNull {
-                        kotlin.math.abs(it.quebras - radarAtual.quebras) <= toleranciaQuebras
+                if (distanciaCores(atualCores, trecho.map(::cor)) > tolCor) continue
+                val proximo = i + atualCores.size
+                if (proximo >= serie.size || serie[proximo] >= 10.0) continue
+                val rosaDepois = (proximo until serie.size).firstOrNull { serie[it] >= 10.0 } ?: continue
+                val blocos = mutableListOf<String>()
+                var corAnterior = -1; var qtd = 0
+                for (k in i until rosaDepois) {
+                    val categoria = cor(serie[k])
+                    if (categoria != corAnterior && qtd > 0) {
+                        blocos += (if (corAnterior == 0) "A" else "R") + qtd
+                        qtd = 0
                     }
-                    if (cicloHistorico == null) continue
+                    corAnterior = categoria; qtd++
                 }
-                val proximo = serie[i + atualCores.size]
-                if (proximo < 10.0) {
-                    casos++
-                    if (proximo >= 3.0) acertos++
-                }
+                if (qtd > 0) blocos += (if (corAnterior == 0) "A" else "R") + qtd
+                val quebraHistorica = analisarCicloRadar(blocos).first
+                if (kotlin.math.abs(quebraHistorica - radarAtual.quebras) > tolQuebras) continue
+                casos++; if (serie[proximo] >= 3.0) acertos++
             }
         }
-        sinais += SinalRobo("Cores + quebras", casos, acertos)
+        registrar("Cores + quebras", casos, acertos)
 
-        // 3) Casas após 10x+: aprende a faixa de posições observadas, não exige casa idêntica.
+        // 3. Casas: a tolerância é aprendida da variação dos comprimentos dos ciclos.
         val casaAtual = if (inicioRosa >= 0) serie.lastIndex - inicioRosa else -1
-        val rosas = serie.indices.filter { serie[it] >= 10.0 }
-        // Distribuição de posições observadas dentro dos ciclos encerrados.
-        val casasHistoricas = mutableListOf<Int>()
-        for (i in rosas.dropLast(1)) {
-            val fimCiclo = rosas.firstOrNull { it > i } ?: continue
-            for (casa in 1 until (fimCiclo - i)) casasHistoricas += casa
-        }
-        val toleranciaCasas = toleranciaAprendida(casasHistoricas, 1, 8)
-        casos = 0
-        acertos = 0
+        val tamanhosCiclo = rosas.zipWithNext().map { (a, b) -> b - a - 1 }.filter { it > 0 }
+        val tolCasa = margemAprendida(tamanhosCiclo, 1, 3)
+        casos = 0; acertos = 0
         if (casaAtual > 0) {
-            for (i in rosas.dropLast(1)) {
-                val fimCiclo = rosas.firstOrNull { it > i } ?: continue
-                val casaComparavel = (i + casaAtual).takeIf { it < fimCiclo && it < serie.size } ?: continue
-                if (kotlin.math.abs((casaComparavel - i) - casaAtual) <= toleranciaCasas) {
-                    casos++
-                    if (serie[casaComparavel] >= 3.0) acertos++
-                }
+            for (j in 0 until rosas.size - 1) {
+                val inicio = rosas[j]; val fim = rosas[j + 1]
+                val menor = maxOf(1, casaAtual - tolCasa)
+                val maior = minOf(fim - inicio - 1, casaAtual + tolCasa)
+                if (menor > maior) continue
+                val escolhida = (menor..maior).minByOrNull { kotlin.math.abs(it - casaAtual) } ?: continue
+                val indice = inicio + escolhida
+                casos++; if (serie[indice] >= 3.0) acertos++
             }
         }
-        sinais += SinalRobo("Casas após 10x+", casos, acertos)
+        registrar("Casas após 10x+", casos, acertos)
 
-        // 4) Minutos entre rosas: tolerância baseada na variação real dos intervalos registrados.
+        // 4. Minutos: compara o minuto decorrido atual com pontos equivalentes de ciclos passados.
         val ultimoTempo = if (inicioRosa >= 0) tempos.getOrNull(inicioRosa) ?: 0L else 0L
-        val minutoAtual = if (ultimoTempo > 0L)
-            ((System.currentTimeMillis() - ultimoTempo) / 60000L).toInt() else -1
-        val intervalosHistoricos = mutableListOf<Int>()
+        val minutoAtual = if (ultimoTempo > 0L) ((System.currentTimeMillis() - ultimoTempo) / 60000L).toInt() else -1
+        val intervalos = mutableListOf<Int>()
         for (j in 1 until rosas.size) {
             val t0 = tempos.getOrNull(rosas[j - 1]) ?: 0L
             val t1 = tempos.getOrNull(rosas[j]) ?: 0L
-            if (t0 > 0L && t1 > t0) {
-                val minutos = ((t1 - t0) / 60000L).toInt()
-                if (minutos > 0) intervalosHistoricos += minutos
-            }
+            if (t0 > 0L && t1 > t0) intervalos += ((t1 - t0) / 60000L).toInt()
         }
-        val toleranciaMinutos = toleranciaAprendida(intervalosHistoricos, 1, 12)
-        casos = 0
-        acertos = 0
-        if (minutoAtual > 0 && ultimoTempo > 0L) {
-            for (j in 1 until rosas.size) {
-                val idxAnterior = rosas[j - 1]
-                val idxRosa = rosas[j]
-                val t0 = tempos.getOrNull(idxAnterior) ?: 0L
-                val t1 = tempos.getOrNull(idxRosa) ?: 0L
-                if (t0 > 0L && t1 > t0 && idxRosa + 1 < serie.size) {
-                    val intervalo = ((t1 - t0) / 60000L).toInt()
-                    if (kotlin.math.abs(intervalo - minutoAtual) <= toleranciaMinutos) {
-                        casos++
-                        if (serie[idxRosa + 1] >= 3.0) acertos++
-                    }
+        val tolMinuto = margemAprendida(intervalos.filter { it > 0 }, 1, 4)
+        casos = 0; acertos = 0
+        if (minutoAtual >= 0 && inicioRosa >= 0) {
+            for (j in 0 until rosas.size - 1) {
+                val inicio = rosas[j]; val fim = rosas[j + 1]
+                val t0 = tempos.getOrNull(inicio) ?: 0L
+                if (t0 <= 0L) continue
+                val alvoMs = t0 + minutoAtual * 60000L
+                val inferior = alvoMs - tolMinuto * 60000L
+                val superior = alvoMs + tolMinuto * 60000L
+                val candidatos = (inicio + 1 until fim).filter { idx ->
+                    val t = tempos.getOrNull(idx) ?: 0L
+                    t in inferior..superior
                 }
+                val indice = candidatos.minByOrNull { kotlin.math.abs((tempos[it] - alvoMs) / 60000L) } ?: continue
+                casos++; if (serie[indice] >= 3.0) acertos++
             }
         }
-        sinais += SinalRobo("Intervalo entre 10x+", casos, acertos)
+        registrar("Intervalo entre 10x+", casos, acertos)
 
-        val ativos = sinais.filter { it.ativo }
-        val convergencia = ativos.size >= 3
+        val ativos = amostras.count { (_, a) -> a.casos >= 10 && a.taxa >= 30 }
+        val suficientes = amostras.count { (_, a) -> a.casos >= 10 }
+        val convergencia = ativos >= 3
         val linhas = mutableListOf<String>()
-        if (convergencia) {
-            linhas += "ROBÔ 3x+ • CONVERGÊNCIA: ${ativos.size}/4 ANÁLISES"
-            ativos.forEach { linhas += "• ${it.nome}: ${it.taxa}% (${it.acertos}/${it.casos})" }
-            linhas += "Padrões históricos coincidentes; aguardando confirmação do próximo resultado."
-        } else {
-            linhas += "ROBÔ 3x+ • AGUARDANDO CONVERGÊNCIA (${ativos.size}/3)"
-            linhas += "O sinal só aparece quando 3 das 4 análises atingem os critérios."
-        }
+        linhas += if (convergencia) "ROBÔ 3x+ • CONVERGÊNCIA: " + ativos + "/4 ANÁLISES"
+                  else "ROBÔ 3x+ • APRENDENDO • " + ativos + "/4 CONFIRMAM"
+        linhas += "Amostras válidas: " + suficientes + "/4 • mínimo: 10 casos por análise"
         linhas += "------------------------------"
-        sinais.forEach { s ->
-            linhas += "${s.nome}: ${s.taxa}% • ${s.acertos}/${s.casos}" +
-                if (s.ativo) " • CONFIRMA" else " • AGUARDANDO"
+        amostras.forEach { (nome, a) ->
+            val estado = when {
+                a.casos < 10 -> "AMOSTRA INSUFICIENTE"
+                a.taxa >= 30 -> "CONFIRMA"
+                else -> "NÃO CONFIRMA"
+            }
+            linhas += nome + ": " + a.taxa + "% • " + a.acertos + "/" + a.casos + " • " + estado
         }
-        linhas += "Quebras atuais: ${radarAtual.quebras} • margem aprendida: ±${toleranciaQuebras}"
+        linhas += "Quebras atuais: " + radarAtual.quebras + " • margem aprendida: ±" + tolQuebras
+        linhas += "Tolerâncias aprendidas: casas ±" + tolCasa + " • minutos ±" + tolMinuto
         linhas += "Alvo estatístico: próxima rodada >=3x. Histórico não garante resultado."
         painelRobo.text = linhas.joinToString("\n")
         painelRobo.setTextColor(if (convergencia) Color.rgb(100, 240, 150) else Color.LTGRAY)
