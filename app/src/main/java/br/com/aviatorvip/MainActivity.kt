@@ -79,6 +79,42 @@ private lateinit var historico: LinearLayout
     private var rodadaRegistrada = false
     private var historicoOCRAnterior = emptyList<Double>()
 private var primeiraLeituraOCR = true
+    private data class PrevisaoPendente(val id: String, val confirmacoes: List<Boolean>, val taxas: List<Int>)
+    private var previsaoPendente: PrevisaoPendente? = null
+    private val historicoAprendizado = mutableListOf<JSONObject>()
+    private fun chaveAprendizado() = "robo_aprendizado_" + jogoAtivo.lowercase(Locale.ROOT)
+    private fun carregarAprendizado() {
+        try {
+            val obj = JSONObject(getSharedPreferences("aviator", MODE_PRIVATE).getString(chaveAprendizado(), "{}") ?: "{}")
+            historicoAprendizado.clear()
+            val arr = obj.optJSONArray("resultados") ?: JSONArray()
+            for (i in 0 until arr.length()) historicoAprendizado.add(arr.getJSONObject(i))
+            val pend = obj.optJSONObject("pendente")
+            previsaoPendente = if (pend == null) null else PrevisaoPendente(pend.optString("id"), (0 until 4).map { pend.optJSONArray("confirmacoes")?.optBoolean(it) ?: false }, (0 until 4).map { pend.optJSONArray("taxas")?.optInt(it) ?: 0 })
+        } catch (_: Exception) { historicoAprendizado.clear(); previsaoPendente = null }
+    }
+    private fun salvarAprendizado() {
+        val obj = JSONObject()
+        obj.put("resultados", JSONArray().also { a -> historicoAprendizado.takeLast(500).forEach { a.put(it) } })
+        previsaoPendente?.let { p -> obj.put("pendente", JSONObject().put("id", p.id).put("confirmacoes", JSONArray(p.confirmacoes)).put("taxas", JSONArray(p.taxas))) }
+        getSharedPreferences("aviator", MODE_PRIVATE).edit().putString(chaveAprendizado(), obj.toString()).apply()
+    }
+    private fun registrarOportunidade(confirmacoes: List<Boolean>, taxas: List<Int>, id: String) {
+        if (previsaoPendente != null) return
+        previsaoPendente = PrevisaoPendente(id, confirmacoes, taxas); salvarAprendizado()
+    }
+    private fun avaliarResultadoDaPrevisao(resultado: Double) {
+        val p = previsaoPendente ?: return
+        historicoAprendizado.add(JSONObject().put("id", p.id).put("resultado", resultado).put("acerto", resultado >= 3.0).put("confirmacoes", JSONArray(p.confirmacoes)).put("taxas", JSONArray(p.taxas)).put("avaliado_em", System.currentTimeMillis()))
+        while (historicoAprendizado.size > 500) historicoAprendizado.removeAt(0)
+        previsaoPendente = null; salvarAprendizado()
+    }
+    private fun desempenhoAprendido(indice: Int): Pair<Int, Int> {
+        var n = 0; var a = 0
+        historicoAprendizado.forEach { r -> if (r.optJSONArray("confirmacoes")?.optBoolean(indice) == true) { n++; if (r.optBoolean("acerto")) a++ } }
+        return n to a
+    }
+
 
     private val padrao = Regex("""(?i)(\d{1,5}(?:[.,]\d{1,2})?)\s*x""")
 
@@ -95,6 +131,7 @@ private var primeiraLeituraOCR = true
         super.onCreate(savedInstanceState)
 
         carregarHistoricoJogo(jogoAtivo, migrarLegado = true)
+        carregarAprendizado()
         inicioGraficoTempoReal = getSharedPreferences("aviator", MODE_PRIVATE)
             .getLong("grafico_inicio_tempo_real", 0L)
         iniciarNovaSessaoAnalise()
@@ -602,6 +639,7 @@ private fun processarOCR(texto: String) {
     status.text = "Confirmando resultado: $valor x"
 
     if (leiturasDoCandidato >= 2) {
+        avaliarResultadoDaPrevisao(valor)
         registrarReacao(valor)
         resultados.add(0, valor)
         horarios.add(0, horarioAtual())
@@ -1356,6 +1394,11 @@ private fun atualizarPainelVisual() {
         val ativos = amostras.count { (_, a) -> a.casos >= 10 && a.taxa >= 30 }
         val suficientes = amostras.count { (_, a) -> a.casos >= 10 }
         val convergencia = ativos >= 3
+        if (convergencia) {
+            val confirmacoes = amostras.map { (_, a) -> a.casos >= 10 && a.taxa >= 30 }
+            val taxas = amostras.map { (_, a) -> a.taxa }
+            registrarOportunidade(confirmacoes, taxas, (tempos.lastOrNull() ?: 0L).toString() + "-" + serie.size)
+        }
         val linhas = mutableListOf<String>()
         linhas += if (convergencia) "ROBÔ 3x+ • CONVERGÊNCIA: " + ativos + "/4 ANÁLISES"
                   else "ROBÔ 3x+ • APRENDENDO • " + ativos + "/4 CONFIRMAM"
@@ -1368,6 +1411,11 @@ private fun atualizarPainelVisual() {
                 else -> "NÃO CONFIRMA"
             }
             linhas += nome + ": " + a.taxa + "% • " + a.acertos + "/" + a.casos + " • " + estado
+        }
+        linhas += "MEMÓRIA • oportunidades avaliadas: " + historicoAprendizado.size
+        listOf("Reações", "Cores/quebras", "Casas", "Minutos").forEachIndexed { idx, nome ->
+            val (n, a) = desempenhoAprendido(idx)
+            if (n > 0) linhas += "Aprendizado " + nome + ": " + a + "/" + n + " acertos"
         }
         linhas += "Quebras atuais: " + radarAtual.quebras + " • margem aprendida: ±" + tolQuebras
         linhas += "Tolerâncias aprendidas: casas ±" + tolCasa + " • minutos ±" + tolMinuto
