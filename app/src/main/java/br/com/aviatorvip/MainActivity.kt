@@ -1269,7 +1269,24 @@ private fun atualizarPainelVisual() {
         linhas += "------------------------------"
         sinais.forEach { s -> linhas += "${s.nome}: ${s.taxa}% • ${s.acertos}/${s.casos}" + if (s.ativo) " • ATIVO" else "" }
         linhas += "Alvo: próxima rodada >=3x. Histórico não garante resultado."
-        painelRobo.text = linhas.joinToString("\n")
+        val textoRobo = android.text.SpannableString(linhas.joinToString("\n"))
+        val destaque = Color.rgb(80, 220, 255)
+        val padraoNumerico = Regex("""\\d+%|\\(\\d+\\s*/\\s*\\d+\\)""")
+        padraoNumerico.findAll(textoRobo).forEach { match ->
+            textoRobo.setSpan(
+                android.text.style.ForegroundColorSpan(destaque),
+                match.range.first,
+                match.range.last + 1,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            textoRobo.setSpan(
+                android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                match.range.first,
+                match.range.last + 1,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        painelRobo.text = textoRobo
         painelRobo.setTextColor(if (ativos.size >= 2) Color.rgb(100, 240, 150) else if (ativos.size == 1) Color.rgb(255, 210, 90) else Color.LTGRAY)
     }
 
