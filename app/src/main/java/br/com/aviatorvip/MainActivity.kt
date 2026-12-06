@@ -312,7 +312,7 @@ private var primeiraLeituraOCR = true
             setTextColor(Color.WHITE)
             setPadding(7, 6, 7, 6)
             typeface = android.graphics.Typeface.MONOSPACE
-            background = cartao(Color.rgb(18, 30, 42))
+            background = cartao(Color.BLACK)
         }
         tela.addView(painelRobo, margem())
 
@@ -1270,21 +1270,31 @@ private fun atualizarPainelVisual() {
         sinais.forEach { s -> linhas += "${s.nome}: ${s.taxa}% • ${s.acertos}/${s.casos}" + if (s.ativo) " • ATIVO" else "" }
         linhas += "Alvo: próxima rodada >=3x. Histórico não garante resultado."
         val textoRobo = android.text.SpannableString(linhas.joinToString("\n"))
-        val destaque = Color.rgb(80, 220, 255)
-        val padraoNumerico = Regex("""\\d+%|\\(\\d+\\s*/\\s*\\d+\\)""")
-        padraoNumerico.findAll(textoRobo).forEach { match ->
-            textoRobo.setSpan(
-                android.text.style.ForegroundColorSpan(destaque),
-                match.range.first,
-                match.range.last + 1,
-                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-            )
-            textoRobo.setSpan(
-                android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
-                match.range.first,
-                match.range.last + 1,
-                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-            )
+        val flags = android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        // Nome de cada módulo em etiqueta colorida, compacta e fácil de localizar.
+        val coresNomes = listOf(
+            Color.rgb(20, 105, 125),
+            Color.rgb(105, 65, 135),
+            Color.rgb(135, 80, 35),
+            Color.rgb(35, 105, 75)
+        )
+        listOf("Reações semelhantes", "Padrão de cores", "Casas após 10x+", "Intervalo entre 10x+").forEachIndexed { index, nome ->
+            Regex(Regex.escape(nome)).findAll(textoRobo).forEach { m ->
+                textoRobo.setSpan(android.text.style.BackgroundColorSpan(coresNomes[index]), m.range.first, m.range.last + 1, flags)
+                textoRobo.setSpan(android.text.style.ForegroundColorSpan(Color.WHITE), m.range.first, m.range.last + 1, flags)
+                textoRobo.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), m.range.first, m.range.last + 1, flags)
+            }
+        }
+        // Percentuais maiores; contagens entre parênteses em cor contrastante.
+        Regex("""\\d+%""").findAll(textoRobo).forEach { m ->
+            textoRobo.setSpan(android.text.style.ForegroundColorSpan(Color.rgb(70, 225, 255)), m.range.first, m.range.last + 1, flags)
+            textoRobo.setSpan(android.text.style.RelativeSizeSpan(1.16f), m.range.first, m.range.last + 1, flags)
+            textoRobo.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), m.range.first, m.range.last + 1, flags)
+        }
+        Regex("""\\(\\d+\\s*/\\s*\\d+\\)""").findAll(textoRobo).forEach { m ->
+            textoRobo.setSpan(android.text.style.ForegroundColorSpan(Color.rgb(255, 190, 75)), m.range.first, m.range.last + 1, flags)
+            textoRobo.setSpan(android.text.style.RelativeSizeSpan(1.10f), m.range.first, m.range.last + 1, flags)
+            textoRobo.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), m.range.first, m.range.last + 1, flags)
         }
         painelRobo.text = textoRobo
         painelRobo.setTextColor(if (ativos.size >= 2) Color.rgb(100, 240, 150) else if (ativos.size == 1) Color.rgb(255, 210, 90) else Color.LTGRAY)
