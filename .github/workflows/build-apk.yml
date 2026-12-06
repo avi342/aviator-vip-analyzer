@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - airjet-padrao-cores-30-casas
 
 jobs:
   build:
