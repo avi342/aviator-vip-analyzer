@@ -1313,23 +1313,22 @@ private fun atualizarPainelVisual() {
         // 3) Casas após 10x+: aprende a faixa de posições observadas, não exige casa idêntica.
         val casaAtual = if (inicioRosa >= 0) serie.lastIndex - inicioRosa else -1
         val rosas = serie.indices.filter { serie[it] >= 10.0 }
-        val casasHistoricas = rosas.dropLast(1).mapNotNull { idxRosa ->
-            val proximaRosa = (idxRosa + 1 until serie.size).firstOrNull { serie[it] >= 10.0 }
-                ?: serie.size
-            (proximaRosa - idxRosa - 1).takeIf { it > 0 }
+        // Distribuição de posições observadas dentro dos ciclos encerrados.
+        val casasHistoricas = mutableListOf<Int>()
+        for (i in rosas.dropLast(1)) {
+            val fimCiclo = rosas.firstOrNull { it > i } ?: continue
+            for (casa in 1 until (fimCiclo - i)) casasHistoricas += casa
         }
         val toleranciaCasas = toleranciaAprendida(casasHistoricas, 1, 8)
         casos = 0
         acertos = 0
         if (casaAtual > 0) {
             for (i in rosas.dropLast(1)) {
-                val fimCiclo = (i + 1 until serie.size).firstOrNull { serie[it] >= 10.0 }
-                    ?: continue
-                val casasDoCiclo = fimCiclo - i - 1
-                if (kotlin.math.abs(casasDoCiclo - casaAtual) <= toleranciaCasas &&
-                    fimCiclo + 1 < serie.size) {
+                val fimCiclo = rosas.firstOrNull { it > i } ?: continue
+                val casaComparavel = (i + casaAtual).takeIf { it < fimCiclo && it < serie.size } ?: continue
+                if (kotlin.math.abs((casaComparavel - i) - casaAtual) <= toleranciaCasas) {
                     casos++
-                    if (serie[fimCiclo + 1] >= 3.0) acertos++
+                    if (serie[casaComparavel] >= 3.0) acertos++
                 }
             }
         }
