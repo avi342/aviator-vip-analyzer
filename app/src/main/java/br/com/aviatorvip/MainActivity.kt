@@ -1286,12 +1286,12 @@ private fun atualizarPainelVisual() {
             }
         }
         // Percentuais maiores; contagens entre parênteses em cor contrastante.
-        Regex("""\\d+%""").findAll(textoRobo).forEach { m ->
+        Regex("""\d+%""").findAll(textoRobo).forEach { m ->
             textoRobo.setSpan(android.text.style.ForegroundColorSpan(Color.rgb(70, 225, 255)), m.range.first, m.range.last + 1, flags)
             textoRobo.setSpan(android.text.style.RelativeSizeSpan(1.16f), m.range.first, m.range.last + 1, flags)
             textoRobo.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), m.range.first, m.range.last + 1, flags)
         }
-        Regex("""\\(\\d+\\s*/\\s*\\d+\\)""").findAll(textoRobo).forEach { m ->
+        Regex("""\(\d+\s*/\s*\d+\)""").findAll(textoRobo).forEach { m ->
             textoRobo.setSpan(android.text.style.ForegroundColorSpan(Color.rgb(255, 190, 75)), m.range.first, m.range.last + 1, flags)
             textoRobo.setSpan(android.text.style.RelativeSizeSpan(1.10f), m.range.first, m.range.last + 1, flags)
             textoRobo.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), m.range.first, m.range.last + 1, flags)
