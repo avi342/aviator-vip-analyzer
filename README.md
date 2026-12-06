@@ -1,3 +1,3 @@
 # aviator-vip-analyzer
 
-Build Android APK via GitHub Actions workflow `Gerar APK Android`.
+Build Android APK with GitHub Actions (`Gerar APK Android`).
