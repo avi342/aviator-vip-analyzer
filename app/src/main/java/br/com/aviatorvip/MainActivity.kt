@@ -1278,20 +1278,28 @@ private fun atualizarPainelVisual() {
             Color.rgb(135, 80, 35),
             Color.rgb(35, 105, 75)
         )
+        val separador = textoRobo.indexOf("------------------------------")
         listOf("Reações semelhantes", "Padrão de cores", "Casas após 10x+", "Intervalo entre 10x+").forEachIndexed { index, nome ->
             Regex(Regex.escape(nome)).findAll(textoRobo).forEach { m ->
-                textoRobo.setSpan(android.text.style.BackgroundColorSpan(coresNomes[index]), m.range.first, m.range.last + 1, flags)
-                textoRobo.setSpan(android.text.style.ForegroundColorSpan(Color.WHITE), m.range.first, m.range.last + 1, flags)
+                if (separador >= 0 && m.range.first > separador) {
+                    // Lista detalhada: somente o nome colorido, sem fundo de etiqueta.
+                    textoRobo.setSpan(android.text.style.ForegroundColorSpan(coresNomes[index]), m.range.first, m.range.last + 1, flags)
+                } else {
+                    // Resumo superior: manter as etiquetas coloridas.
+                    textoRobo.setSpan(android.text.style.BackgroundColorSpan(coresNomes[index]), m.range.first, m.range.last + 1, flags)
+                    textoRobo.setSpan(android.text.style.ForegroundColorSpan(Color.WHITE), m.range.first, m.range.last + 1, flags)
+                }
                 textoRobo.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), m.range.first, m.range.last + 1, flags)
             }
         }
-        // Percentuais maiores; contagens entre parênteses em cor contrastante.
+        // Percentuais em ciano; quantidades em laranja tanto no resumo quanto na lista.
         Regex("""\d+%""").findAll(textoRobo).forEach { m ->
             textoRobo.setSpan(android.text.style.ForegroundColorSpan(Color.rgb(70, 225, 255)), m.range.first, m.range.last + 1, flags)
             textoRobo.setSpan(android.text.style.RelativeSizeSpan(1.16f), m.range.first, m.range.last + 1, flags)
             textoRobo.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), m.range.first, m.range.last + 1, flags)
         }
-        Regex("""\(\d+\s*/\s*\d+\)""").findAll(textoRobo).forEach { m ->
+        (Regex("""\(\d+\s*/\s*\d+\)""").findAll(textoRobo).toList() +
+            Regex("""(?<=• )\d+\s*/\s*\d+""").findAll(textoRobo).toList()).forEach { m ->
             textoRobo.setSpan(android.text.style.ForegroundColorSpan(Color.rgb(255, 190, 75)), m.range.first, m.range.last + 1, flags)
             textoRobo.setSpan(android.text.style.RelativeSizeSpan(1.10f), m.range.first, m.range.last + 1, flags)
             textoRobo.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), m.range.first, m.range.last + 1, flags)
