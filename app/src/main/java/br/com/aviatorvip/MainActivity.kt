@@ -79,43 +79,6 @@ private lateinit var historico: LinearLayout
     private var rodadaRegistrada = false
     private var historicoOCRAnterior = emptyList<Double>()
 private var primeiraLeituraOCR = true
-    private data class PrevisaoPendente(val id: String, val confirmacoes: List<Boolean>, val taxas: List<Int>)
-    private var previsaoPendente: PrevisaoPendente? = null
-    private val historicoAprendizado = mutableListOf<JSONObject>()
-    private fun chaveAprendizado() = "robo_aprendizado_" + jogoAtivo.lowercase(Locale.ROOT)
-    private fun carregarAprendizado() {
-        try {
-            val obj = JSONObject(getSharedPreferences("aviator", MODE_PRIVATE).getString(chaveAprendizado(), "{}") ?: "{}")
-            historicoAprendizado.clear()
-            val arr = obj.optJSONArray("resultados") ?: JSONArray()
-            for (i in 0 until arr.length()) historicoAprendizado.add(arr.getJSONObject(i))
-            val pend = obj.optJSONObject("pendente")
-            previsaoPendente = if (pend == null) null else PrevisaoPendente(pend.optString("id"), (0 until 4).map { pend.optJSONArray("confirmacoes")?.optBoolean(it) ?: false }, (0 until 4).map { pend.optJSONArray("taxas")?.optInt(it) ?: 0 })
-        } catch (_: Exception) { historicoAprendizado.clear(); previsaoPendente = null }
-    }
-    private fun salvarAprendizado() {
-        val obj = JSONObject()
-        obj.put("resultados", JSONArray().also { a -> historicoAprendizado.takeLast(500).forEach { a.put(it) } })
-        previsaoPendente?.let { p -> obj.put("pendente", JSONObject().put("id", p.id).put("confirmacoes", JSONArray(p.confirmacoes)).put("taxas", JSONArray(p.taxas))) }
-        getSharedPreferences("aviator", MODE_PRIVATE).edit().putString(chaveAprendizado(), obj.toString()).apply()
-    }
-    private fun registrarOportunidade(confirmacoes: List<Boolean>, taxas: List<Int>, id: String) {
-        if (previsaoPendente != null) return
-        previsaoPendente = PrevisaoPendente(id, confirmacoes, taxas); salvarAprendizado()
-    }
-    private fun avaliarResultadoDaPrevisao(resultado: Double) {
-        val p = previsaoPendente ?: return
-        historicoAprendizado.add(JSONObject().put("id", p.id).put("resultado", resultado).put("acerto", resultado >= 3.0).put("confirmacoes", JSONArray(p.confirmacoes)).put("taxas", JSONArray(p.taxas)).put("avaliado_em", System.currentTimeMillis()))
-        while (historicoAprendizado.size > 500) historicoAprendizado.removeAt(0)
-        previsaoPendente = null; salvarAprendizado()
-    }
-    private fun desempenhoAprendido(indice: Int): Pair<Int, Int> {
-        var n = 0; var a = 0
-        historicoAprendizado.forEach { r -> if (r.optJSONArray("confirmacoes")?.optBoolean(indice) == true) { n++; if (r.optBoolean("acerto")) a++ } }
-        return n to a
-    }
-
-
     private val padrao = Regex("""(?i)(\d{1,5}(?:[.,]\d{1,2})?)\s*x""")
 
     private val receptor = object : BroadcastReceiver() {
@@ -131,7 +94,6 @@ private var primeiraLeituraOCR = true
         super.onCreate(savedInstanceState)
 
         carregarHistoricoJogo(jogoAtivo, migrarLegado = true)
-        carregarAprendizado()
         inicioGraficoTempoReal = getSharedPreferences("aviator", MODE_PRIVATE)
             .getLong("grafico_inicio_tempo_real", 0L)
         iniciarNovaSessaoAnalise()
@@ -639,7 +601,6 @@ private fun processarOCR(texto: String) {
     status.text = "Confirmando resultado: $valor x"
 
     if (leiturasDoCandidato >= 2) {
-        avaliarResultadoDaPrevisao(valor)
         registrarReacao(valor)
         resultados.add(0, valor)
         horarios.add(0, horarioAtual())
@@ -1223,205 +1184,93 @@ private fun atualizarPainelVisual() {
 
     private data class SinalRobo(val nome: String, val casos: Int, val acertos: Int) {
         val taxa: Int get() = if (casos == 0) 0 else acertos * 100 / casos
-        // Amostra mínima para reduzir sinais ocasionais; o corte percentual segue a regra combinada.
-        val ativo: Boolean get() = casos >= 10 && taxa >= 30
+        val ativo: Boolean get() = casos >= 5 && taxa >= 55
     }
 
-    private fun medianaAprendida(valores: List<Int>): Double {
-        if (valores.isEmpty()) return 0.0
-        val ordenados = valores.sorted()
-        val meio = ordenados.size / 2
-        return if (ordenados.size % 2 == 0)
-            (ordenados[meio - 1] + ordenados[meio]) / 2.0
-        else ordenados[meio].toDouble()
-    }
-
-    // A margem cresce quando o próprio histórico apresenta maior dispersão.
-    private fun toleranciaAprendida(valores: List<Int>, minimo: Int = 1, maximo: Int = 8): Int {
-        if (valores.size < 4) return minimo
-        val centro = medianaAprendida(valores)
-        val desvios = valores.map { kotlin.math.abs(it - centro).toInt() }
-        val mad = medianaAprendida(desvios)
-        return kotlin.math.ceil((mad * 1.4826).coerceAtLeast(minimo.toDouble()))
-            .toInt().coerceIn(minimo, maximo)
-    }
-
-    private fun distanciaCores(a: List<Int>, b: List<Int>): Int {
-        if (a.isEmpty() || b.isEmpty()) return maxOf(a.size, b.size)
-        var anterior = IntArray(b.size + 1) { it }
-        for (i in a.indices) {
-            val atual = IntArray(b.size + 1)
-            atual[0] = i + 1
-            for (j in b.indices) {
-                val custo = if (a[i] == b[j]) 0 else 1
-                atual[j + 1] = minOf(
-                    atual[j] + 1,
-                    anterior[j + 1] + 1,
-                    anterior[j] + custo
-                )
-            }
-            anterior = atual
-        }
-        return anterior[b.size]
-    }
-
-    // Os quatro módulos compartilham a mesma base histórica e a mesma decisão final.
+    // Módulos independentes: cada padrão é comparado com ocorrências anteriores e o resultado seguinte.
     private fun atualizarRobo() {
         if (!::painelRobo.isInitialized) return
         val serie = resultados.asReversed()
         val tempos = marcasTempo.asReversed()
-        if (serie.size < 30 || tempos.size != serie.size) {
-            painelRobo.text = "ROBÔ 3x+ • aprendendo histórico (" + serie.size + "/30 rodadas)"
+        if (serie.size < 12) {
+            painelRobo.text = "ROBÔ 3x+ • aguardando histórico suficiente (${serie.size}/12)"
             painelRobo.setTextColor(Color.LTGRAY)
             return
         }
-        data class Amostra(val casos: Int, val acertos: Int) {
-            val taxa: Int get() = if (casos == 0) 0 else acertos * 100 / casos
-        }
-        val amostras = mutableListOf<Pair<String, Amostra>>()
-        fun registrar(nome: String, casos: Int, acertos: Int) { amostras += nome to Amostra(casos, acertos) }
-        fun medianaLocal(v: List<Int>): Double {
-            if (v.isEmpty()) return 0.0
-            val s = v.sorted(); val m = s.size / 2
-            return if (s.size % 2 == 0) (s[m - 1] + s[m]) / 2.0 else s[m].toDouble()
-        }
-        fun margemAprendida(v: List<Int>, piso: Int, teto: Int): Int {
-            if (v.size < 5) return piso
-            val centro = medianaLocal(v)
-            val mad = medianaLocal(v.map { kotlin.math.abs(it - centro).toInt() })
-            return kotlin.math.ceil((mad * 1.4826).coerceAtLeast(piso.toDouble())).toInt().coerceIn(piso, teto)
-        }
-        fun cor(v: Double) = categoriaValidador(v)
-        val rosas = serie.indices.filter { serie[it] >= 10.0 }
+        val sinais = mutableListOf<SinalRobo>()
 
-        // 1. Reações: compara o perfil das últimas cinco rodadas com janelas anteriores.
-        val atual5 = assinatura(serie.takeLast(5))
+        // 1. Reações: assinatura de cores/faixas das últimas cinco casas.
+        val atual5 = serie.takeLast(5)
+        val assinaturaAtual = assinatura(atual5)
         var casos = 0
         var acertos = 0
-        val distReacao = (0 until serie.size - 5).map { i ->
-            val hist = assinatura(serie.subList(i, i + 5))
-            atual5.indices.sumOf { k -> kotlin.math.abs(atual5[k] - hist[k]) }
-        }
-        val tolReacao = margemAprendida(distReacao, 1, 3)
         for (i in 0 until serie.size - 5) {
-            val hist = assinatura(serie.subList(i, i + 5))
-            val d = atual5.indices.sumOf { k -> kotlin.math.abs(atual5[k] - hist[k]) }
-            if (d <= tolReacao) { casos++; if (serie[i + 5] >= 3.0) acertos++ }
+            val janela = serie.subList(i, i + 5)
+            val assinaturaHist = assinatura(janela)
+            val distancia = assinaturaAtual.indices.sumOf { k -> kotlin.math.abs(assinaturaAtual[k] - assinaturaHist[k]) }
+            if (distancia <= 2) { casos++; if (serie[i + 5] >= 3.0) acertos++ }
         }
-        registrar("Reações semelhantes", casos, acertos)
+        sinais += SinalRobo("Reações semelhantes", casos, acertos)
 
-        // 2. Cores + quebras: valida o padrão e as quebras no mesmo ciclo histórico.
-        val inicioRosa = rosas.lastOrNull() ?: -1
-        val atualCores = if (inicioRosa >= 0) serie.subList(inicioRosa + 1, serie.size).map(::cor).takeLast(8) else emptyList()
-        val (ciclosRadar, radarAtual) = calcularRadarQuebras()
-        val quebrasHistoricas = ciclosRadar.map { it.quebras }
-        val tolQuebras = margemAprendida(quebrasHistoricas.map { kotlin.math.abs(it - radarAtual.quebras) }, 1, 5)
+        // 2. Padrão de cores desde a última rosa.
+        val inicioRosa = serie.indexOfLast { it >= 10.0 }
+        val atualCores = serie.drop(inicioRosa + 1).map { categoriaValidador(it) }.takeLast(5)
         casos = 0; acertos = 0
         if (atualCores.size >= 2) {
-            val tolCor = maxOf(1, atualCores.size / 3)
             for (i in 0 until serie.size - atualCores.size) {
-                val trecho = serie.subList(i, i + atualCores.size)
-                if (trecho.any { it >= 10.0 }) continue
-                if (distanciaCores(atualCores, trecho.map(::cor)) > tolCor) continue
-                val proximo = i + atualCores.size
-                if (proximo >= serie.size || serie[proximo] >= 10.0) continue
-                val rosaDepois = (proximo until serie.size).firstOrNull { serie[it] >= 10.0 } ?: continue
-                val blocos = mutableListOf<String>()
-                var corAnterior = -1; var qtd = 0
-                for (k in i until rosaDepois) {
-                    val categoria = cor(serie[k])
-                    if (categoria != corAnterior && qtd > 0) {
-                        blocos += (if (corAnterior == 0) "A" else "R") + qtd
-                        qtd = 0
-                    }
-                    corAnterior = categoria; qtd++
+                val padraoHist = (i until i + atualCores.size).map { categoriaValidador(serie[it]) }
+                val temRosaNoMeio = (i until i + atualCores.size).any { serie[it] >= 10.0 }
+                if (!temRosaNoMeio && padraoHist == atualCores && serie[i + atualCores.size] < 10.0) {
+                    casos++; if (serie[i + atualCores.size] >= 3.0) acertos++
                 }
-                if (qtd > 0) blocos += (if (corAnterior == 0) "A" else "R") + qtd
-                val quebraHistorica = analisarCicloRadar(blocos).first
-                if (kotlin.math.abs(quebraHistorica - radarAtual.quebras) > tolQuebras) continue
-                casos++; if (serie[proximo] >= 3.0) acertos++
             }
         }
-        registrar("Cores + quebras", casos, acertos)
+        sinais += SinalRobo("Padrão de cores", casos, acertos)
 
-        // 3. Casas: a tolerância é aprendida da variação dos comprimentos dos ciclos.
+        // 3. Posição atual após a última rosa comparada às posições históricas.
         val casaAtual = if (inicioRosa >= 0) serie.lastIndex - inicioRosa else -1
-        val tamanhosCiclo = rosas.zipWithNext().map { (a, b) -> b - a - 1 }.filter { it > 0 }
-        val tolCasa = margemAprendida(tamanhosCiclo, 1, 3)
         casos = 0; acertos = 0
-        if (casaAtual > 0) {
-            for (j in 0 until rosas.size - 1) {
-                val inicio = rosas[j]; val fim = rosas[j + 1]
-                val menor = maxOf(1, casaAtual - tolCasa)
-                val maior = minOf(fim - inicio - 1, casaAtual + tolCasa)
-                if (menor > maior) continue
-                val escolhida = (menor..maior).minByOrNull { kotlin.math.abs(it - casaAtual) } ?: continue
-                val indice = inicio + escolhida
-                casos++; if (serie[indice] >= 3.0) acertos++
+        if (casaAtual in 1..20) {
+            for (i in 0 until serie.lastIndex) {
+                if (serie[i] >= 10.0 && i + casaAtual < serie.size) {
+                    val outraRosaAntes = (i + 1 until i + casaAtual).any { serie[it] >= 10.0 }
+                    if (!outraRosaAntes) { casos++; if (serie[i + casaAtual] >= 3.0) acertos++ }
+                }
             }
         }
-        registrar("Casas após 10x+", casos, acertos)
+        sinais += SinalRobo("Casas após 10x+", casos, acertos)
 
-        // 4. Minutos: compara o minuto decorrido atual com pontos equivalentes de ciclos passados.
+        // 4. Minutos decorridos desde a última rosa comparados aos intervalos entre rosas anteriores.
         val ultimoTempo = if (inicioRosa >= 0) tempos.getOrNull(inicioRosa) ?: 0L else 0L
         val minutoAtual = if (ultimoTempo > 0L) ((System.currentTimeMillis() - ultimoTempo) / 60000L).toInt() else -1
-        val intervalos = mutableListOf<Int>()
-        for (j in 1 until rosas.size) {
-            val t0 = tempos.getOrNull(rosas[j - 1]) ?: 0L
-            val t1 = tempos.getOrNull(rosas[j]) ?: 0L
-            if (t0 > 0L && t1 > t0) intervalos += ((t1 - t0) / 60000L).toInt()
-        }
-        val tolMinuto = margemAprendida(intervalos.filter { it > 0 }, 1, 4)
         casos = 0; acertos = 0
-        if (minutoAtual >= 0 && inicioRosa >= 0) {
-            for (j in 0 until rosas.size - 1) {
-                val inicio = rosas[j]; val fim = rosas[j + 1]
-                val t0 = tempos.getOrNull(inicio) ?: 0L
-                if (t0 <= 0L) continue
-                val alvoMs = t0 + minutoAtual * 60000L
-                val inferior = alvoMs - tolMinuto * 60000L
-                val superior = alvoMs + tolMinuto * 60000L
-                val candidatos = (inicio + 1 until fim).filter { idx ->
-                    val t = tempos.getOrNull(idx) ?: 0L
-                    t in inferior..superior
+        if (minutoAtual in 1..60) {
+            val rosas = serie.indices.filter { serie[it] >= 10.0 }
+            for (j in 1 until rosas.size) {
+                val idxAnterior = rosas[j - 1]; val idxRosa = rosas[j]
+                val t0 = tempos.getOrNull(idxAnterior) ?: 0L; val t1 = tempos.getOrNull(idxRosa) ?: 0L
+                if (t0 > 0L && t1 > t0 && ((t1 - t0) / 60000L).toInt() == minutoAtual && idxRosa + 1 < serie.size) {
+                    casos++; if (serie[idxRosa + 1] >= 3.0) acertos++
                 }
-                val indice = candidatos.minByOrNull { kotlin.math.abs((tempos[it] - alvoMs) / 60000L) } ?: continue
-                casos++; if (serie[indice] >= 3.0) acertos++
             }
         }
-        registrar("Intervalo entre 10x+", casos, acertos)
+        sinais += SinalRobo("Intervalo entre 10x+", casos, acertos)
 
-        val ativos = amostras.count { (_, a) -> a.casos >= 10 && a.taxa >= 30 }
-        val suficientes = amostras.count { (_, a) -> a.casos >= 10 }
-        val convergencia = ativos >= 3
-        if (convergencia) {
-            val confirmacoes = amostras.map { (_, a) -> a.casos >= 10 && a.taxa >= 30 }
-            val taxas = amostras.map { (_, a) -> a.taxa }
-            registrarOportunidade(confirmacoes, taxas, (tempos.lastOrNull() ?: 0L).toString() + "-" + serie.size)
-        }
+        val ativos = sinais.filter { it.ativo }
         val linhas = mutableListOf<String>()
-        linhas += if (convergencia) "ROBÔ 3x+ • CONVERGÊNCIA: " + ativos + "/4 ANÁLISES"
-                  else "ROBÔ 3x+ • APRENDENDO • " + ativos + "/4 CONFIRMAM"
-        linhas += "Amostras válidas: " + suficientes + "/4 • mínimo: 10 casos por análise"
+        if (ativos.isEmpty()) {
+            linhas += "ROBÔ 3x+ • NENHUMA OPORTUNIDADE ATIVA"
+            linhas += "Nenhum módulo atingiu a amostra e a frequência mínima."
+        } else {
+            linhas += if (ativos.size >= 2) "ROBÔ 3x+ • CONVERGÊNCIA: ${ativos.size} ANÁLISES" else "ROBÔ 3x+ • SINAL INDIVIDUAL"
+            ativos.forEach { linhas += "• ${it.nome}: ${it.taxa}% (${it.acertos}/${it.casos})" }
+            linhas += if (ativos.size >= 2) "Mais de uma análise coincide." else "Somente uma análise disparou."
+        }
         linhas += "------------------------------"
-        amostras.forEach { (nome, a) ->
-            val estado = when {
-                a.casos < 10 -> "AMOSTRA INSUFICIENTE"
-                a.taxa >= 30 -> "CONFIRMA"
-                else -> "NÃO CONFIRMA"
-            }
-            linhas += nome + ": " + a.taxa + "% • " + a.acertos + "/" + a.casos + " • " + estado
-        }
-        linhas += "MEMÓRIA • oportunidades avaliadas: " + historicoAprendizado.size
-        listOf("Reações", "Cores/quebras", "Casas", "Minutos").forEachIndexed { idx, nome ->
-            val (n, a) = desempenhoAprendido(idx)
-            if (n > 0) linhas += "Aprendizado " + nome + ": " + a + "/" + n + " acertos"
-        }
-        linhas += "Quebras atuais: " + radarAtual.quebras + " • margem aprendida: ±" + tolQuebras
-        linhas += "Tolerâncias aprendidas: casas ±" + tolCasa + " • minutos ±" + tolMinuto
-        linhas += "Alvo estatístico: próxima rodada >=3x. Histórico não garante resultado."
+        sinais.forEach { s -> linhas += "${s.nome}: ${s.taxa}% • ${s.acertos}/${s.casos}" + if (s.ativo) " • ATIVO" else "" }
+        linhas += "Alvo: próxima rodada >=3x. Histórico não garante resultado."
         painelRobo.text = linhas.joinToString("\n")
-        painelRobo.setTextColor(if (convergencia) Color.rgb(100, 240, 150) else Color.LTGRAY)
+        painelRobo.setTextColor(if (ativos.size >= 2) Color.rgb(100, 240, 150) else if (ativos.size == 1) Color.rgb(255, 210, 90) else Color.LTGRAY)
     }
 
     private fun atualizarFrequencia() {
