@@ -1184,7 +1184,7 @@ private fun atualizarPainelVisual() {
 
     private data class SinalRobo(val nome: String, val casos: Int, val acertos: Int) {
         val taxa: Int get() = if (casos == 0) 0 else acertos * 100 / casos
-        val ativo: Boolean get() = casos >= 5 && taxa >= 55
+        val ativo: Boolean get() = casos >= 2 && taxa >= 30
     }
 
     // Módulos independentes: cada padrão é comparado com ocorrências anteriores e o resultado seguinte.
