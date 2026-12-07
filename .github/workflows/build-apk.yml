@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - airjet-padrao-cores-30-casas
+      - fix/robo2-base-funcionando
 
 jobs:
   build:
