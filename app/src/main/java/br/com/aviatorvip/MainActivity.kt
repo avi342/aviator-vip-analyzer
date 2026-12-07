@@ -46,6 +46,8 @@ private lateinit var historico: LinearLayout
     private lateinit var painelFaixas: LinearLayout
     private lateinit var quadroRadarQuebras: LinearLayout
     private lateinit var painelRobo: TextView
+    private lateinit var painelRobo2: TextView
+    private lateinit var graficoRobo2: LinearLayout
     private lateinit var painelGatilhoCores: TextView
     private lateinit var painelGatilhoQuebras: TextView
     private data class Reacao(val alvo: Double, val antes: List<Double>, val depois: MutableList<Double>)
@@ -316,7 +318,38 @@ private var primeiraLeituraOCR = true
             typeface = android.graphics.Typeface.MONOSPACE
             background = cartao(Color.BLACK)
         }
+
         tela.addView(painelRobo, margem())
+
+        // Robô 2: painel complementar; não altera a lógica nem os gatilhos do Robô 1.
+        painelRobo2 = TextView(this).apply {
+            text = "ROBÔ 2 • aguardando análise independente"
+            textSize = 10f
+            setTextColor(Color.WHITE)
+            setPadding(6, 5, 6, 5)
+            typeface = android.graphics.Typeface.MONOSPACE
+            background = cartao(Color.rgb(18, 24, 39))
+        }
+        val tituloGraficoRobo2 = TextView(this).apply {
+            text = "ROBÔ 2 • GRÁFICO DOS ÚLTIMOS 60 MIN"
+            textSize = 9f
+            setTextColor(Color.rgb(190, 205, 235))
+            setPadding(4, 5, 4, 2)
+        }
+        graficoRobo2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
+            setPadding(4, 5, 4, 5)
+            background = cartao(Color.rgb(17, 21, 34))
+            minimumHeight = (62 * resources.displayMetrics.density).toInt()
+        }
+        val areaGraficoRobo2 = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = true
+            addView(graficoRobo2)
+        }
+        tela.addView(painelRobo2, margem())
+        tela.addView(tituloGraficoRobo2, margem())
+        tela.addView(areaGraficoRobo2, margem())
 
         painelCompleto = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1332,6 +1365,84 @@ private fun atualizarPainelVisual() {
         }
         painelRobo.text = textoRobo
         painelRobo.setTextColor(if (oportunidade) Color.rgb(100, 240, 150) else if (ativos.isNotEmpty()) Color.rgb(255, 210, 90) else Color.LTGRAY)
+        atualizarRobo2(oportunidade)
+    }
+
+    // Somente leitura: o Robô 2 recebe o estado final do Robô 1 e nunca o modifica.
+    private fun atualizarRobo2(gatilhoRobo1: Boolean) {
+        if (!::painelRobo2.isInitialized || !::graficoRobo2.isInitialized) return
+        val agora = System.currentTimeMillis()
+        val cronologico = resultados.asReversed()
+        val tempos = marcasTempo.asReversed()
+        val inicio60 = agora - 60L * 60L * 1000L
+        val recentes = cronologico.indices.filter { i ->
+            val t = tempos.getOrNull(i) ?: 0L
+            t in inicio60..agora
+        }.map { cronologico[it] }
+
+        graficoRobo2.removeAllViews()
+        recentes.takeLast(24).forEach { valor ->
+            val altura = (10 + kotlin.math.ln(1.0 + valor.coerceAtMost(20.0)) * 13.0).toInt()
+            val cor = when {
+                valor < 2.0 -> Color.rgb(35, 125, 190)
+                valor < 10.0 -> Color.rgb(91, 68, 160)
+                valor < 50.0 -> Color.rgb(155, 48, 112)
+                else -> Color.rgb(205, 70, 145)
+            }
+            val barra = TextView(this).apply {
+                text = if (valor < 10.0) String.format(Locale.US, "%.1f", valor) else String.format(Locale.US, "%.0f", valor)
+                textSize = 7f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setBackgroundColor(cor)
+                maxLines = 1
+            }
+            val lp = LinearLayout.LayoutParams((25 * resources.displayMetrics.density).toInt(), (altura * resources.displayMetrics.density).toInt())
+            lp.marginEnd = (2 * resources.displayMetrics.density).toInt()
+            graficoRobo2.addView(barra, lp)
+        }
+
+        val baixos60 = recentes.count { it < 2.0 }
+        val pctBaixos = if (recentes.isEmpty()) 0 else baixos60 * 100 / recentes.size
+        val baixosUltimas5 = cronologico.takeLast(5).count { it < 2.0 }
+        var casos = 0
+        var acertos = 0
+        var totalBase = 0
+        var acertosBase = 0
+        if (cronologico.size >= 7) {
+            for (i in 5 until cronologico.size) {
+                val proximo = cronologico[i]
+                totalBase++
+                if (proximo >= 3.0) acertosBase++
+                val baixosJanela = (i - 5 until i).count { cronologico[it] < 2.0 }
+                if (baixosJanela == baixosUltimas5) {
+                    casos++
+                    if (proximo >= 3.0) acertos++
+                }
+            }
+        }
+        val taxaCondicional = if (casos == 0) 0 else acertos * 100 / casos
+        val taxaBase = if (totalBase == 0) 0 else acertosBase * 100 / totalBase
+        val classificacao = when {
+            !gatilhoRobo1 -> "AGUARDANDO GATILHO DO ROBÔ 1"
+            casos < 8 -> "EM OBSERVAÇÃO • AMOSTRA INSUFICIENTE"
+            taxaCondicional >= taxaBase + 5 -> "APROVADA • HISTÓRICO MAIS FAVORÁVEL"
+            taxaCondicional <= taxaBase - 5 -> "REJEITADA • HISTÓRICO MENOS FAVORÁVEL"
+            else -> "EM OBSERVAÇÃO • SEM DIFERENÇA RELEVANTE"
+        }
+        painelRobo2.text =
+            "ROBÔ 2 • FILTRO INDEPENDENTE\\n" +
+            "Gatilho Robô 1: ${if (gatilhoRobo1) "DETECTADO" else "NÃO DETECTADO"}\\n" +
+            "Últimos 60 min: ${recentes.size} rodadas • abaixo 2x: $baixos60 ($pctBaixos%)\\n" +
+            "Últimas 5 casas: $baixosUltimas5 abaixo de 2x\\n" +
+            "Histórico semelhante: $taxaCondicional% 3x+ ($acertos/$casos) • base: $taxaBase%\\n" +
+            "RESULTADO: $classificacao\\n" +
+            "Análise estatística, sem garantia de previsão."
+        painelRobo2.setTextColor(when {
+            classificacao.startsWith("APROVADA") -> Color.rgb(100, 230, 150)
+            classificacao.startsWith("REJEITADA") -> Color.rgb(255, 115, 130)
+            else -> Color.rgb(255, 205, 105)
+        })
     }
 
     private fun atualizarFrequencia() {
