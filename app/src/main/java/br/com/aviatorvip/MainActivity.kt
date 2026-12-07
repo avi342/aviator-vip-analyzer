@@ -1320,7 +1320,7 @@ private fun atualizarPainelVisual() {
             textoRobo.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), m.range.first, m.range.last + 1, flags)
         }
         painelRobo.text = textoRobo
-        painelRobo.setTextColor(if (ativos.size >= 2) Color.rgb(100, 240, 150) else if (ativos.size == 1) Color.rgb(255, 210, 90) else Color.LTGRAY)
+        painelRobo.setTextColor(if (oportunidade) Color.rgb(100, 240, 150) else if (ativos.isNotEmpty()) Color.rgb(255, 210, 90) else Color.LTGRAY)
     }
 
     private fun atualizarFrequencia() {
