@@ -1220,7 +1220,8 @@ private fun atualizarPainelVisual() {
             for (i in 0 until serie.size - atualCores.size) {
                 val padraoHist = (i until i + atualCores.size).map { categoriaValidador(serie[it]) }
                 val temRosaNoMeio = (i until i + atualCores.size).any { serie[it] >= 10.0 }
-                if (!temRosaNoMeio && padraoHist == atualCores && serie[i + atualCores.size] < 10.0) {
+                if (!temRosaNoMeio && padraoHist == atualCores) {
+                    // Conta qualquer resultado seguinte; 3x+ é acerto, inclusive 10x+.
                     casos++; if (serie[i + atualCores.size] >= 3.0) acertos++
                 }
             }
