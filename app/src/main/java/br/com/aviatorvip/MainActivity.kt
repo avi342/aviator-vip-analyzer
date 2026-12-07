@@ -1749,8 +1749,8 @@ private fun atualizarPainelEstrategia() {
 
         linha("ÚLTIMAS 30 ROSAS • HORÁRIO E ORDEM", 12f, Color.rgb(245,150,205), true)
         val gradeRosas = GridLayout(this).apply {
-            columnCount = 5
-            rowCount = (registrosMinutagem10x.size + 4) / 5
+            columnCount = 9
+            rowCount = (registrosMinutagem10x.size + 8) / 9
             useDefaultMargins = false
             setPadding(1, 1, 1, 1)
         }
@@ -1786,8 +1786,8 @@ private fun atualizarPainelEstrategia() {
                     })
                 }
                 gradeRosas.addView(card, GridLayout.LayoutParams(
-                    GridLayout.spec(indice / 5, 1),
-                    GridLayout.spec(indice % 5, 1f)
+                    GridLayout.spec(indice / 9, 1),
+                    GridLayout.spec(indice % 9, 1f)
                 ).apply {
                     width = 0
                     height = (48 * resources.displayMetrics.density).toInt()
