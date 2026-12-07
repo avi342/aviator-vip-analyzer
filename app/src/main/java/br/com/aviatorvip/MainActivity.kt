@@ -46,6 +46,8 @@ private lateinit var historico: LinearLayout
     private lateinit var painelFaixas: LinearLayout
     private lateinit var quadroRadarQuebras: LinearLayout
     private lateinit var painelRobo: TextView
+    private lateinit var painelGatilhoCores: TextView
+    private lateinit var painelGatilhoQuebras: TextView
     private data class Reacao(val alvo: Double, val antes: List<Double>, val depois: MutableList<Double>)
     private val reacoes = mutableListOf<Reacao>()
     private var historicoExpandido = false
@@ -308,13 +310,42 @@ private var primeiraLeituraOCR = true
         }
         painelRobo = TextView(this).apply {
             text = "ROBÔ 3x+ • analisando histórico..."
-            textSize = 11f
+            textSize = 10f
             setTextColor(Color.WHITE)
-            setPadding(7, 6, 7, 6)
+            setPadding(6, 5, 6, 5)
             typeface = android.graphics.Typeface.MONOSPACE
             background = cartao(Color.BLACK)
         }
-        tela.addView(painelRobo, margem())
+        painelGatilhoCores = TextView(this).apply {
+            text = ""
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(3, 5, 3, 5)
+            background = cartao(Color.rgb(48, 29, 65))
+            visibility = View.GONE
+        }
+        painelGatilhoQuebras = TextView(this).apply {
+            text = ""
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(3, 5, 3, 5)
+            background = cartao(Color.rgb(48, 29, 65))
+            visibility = View.GONE
+        }
+        val colunaGatilhos = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(painelGatilhoCores, LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = 3 })
+            addView(painelGatilhoQuebras, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+        val linhaRobo = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
+            addView(painelRobo, LinearLayout.LayoutParams(0, -2, 0.68f).apply { marginEnd = 4 })
+            addView(colunaGatilhos, LinearLayout.LayoutParams(0, -1, 0.32f))
+        }
+        tela.addView(linhaRobo, margem())
 
         painelCompleto = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1267,6 +1298,12 @@ private fun atualizarPainelVisual() {
         sinais += SinalRobo("Radar de quebras", sinalQuebras.first, sinalQuebras.second)
 
         val ativos = sinais.filter { it.ativo }
+        val sinalCores = sinais.first { it.nome == "Padrão de cores" }
+        val sinalQuebras = sinais.first { it.nome == "Radar de quebras" }
+        painelGatilhoCores.visibility = if (sinalCores.ativo) View.VISIBLE else View.GONE
+        painelGatilhoQuebras.visibility = if (sinalQuebras.ativo) View.VISIBLE else View.GONE
+        painelGatilhoCores.text = "PADRÃO\nDE CORES\n\n${sinalCores.taxa}%\n${sinalCores.acertos}/${sinalCores.casos}"
+        painelGatilhoQuebras.text = "RADAR\nQUEBRAS\n\n${sinalQuebras.taxa}%\n${sinalQuebras.acertos}/${sinalQuebras.casos}"
         val oportunidade = ativos.size >= 3
         val linhas = mutableListOf<String>()
         if (!oportunidade) {
