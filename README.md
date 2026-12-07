@@ -10,6 +10,4 @@ Integração das análises de faixas e radar de quebras ao robô de seis módulo
 
 Compilação após correção do gatilho de convergência de três entre seis análises e padronização do cálculo do Padrão de Cores.
 
-Interface atualizada com cartões laterais para os gatilhos de Padrão de Cores e Radar de Quebras.
-
-Correção da variável local duplicada nos cartões laterais.
+Interface compactada: indicadores inline no resumo do Robô, sem cartões laterais grandes; histórico das últimas 30 rosas em grade compacta de cinco colunas.
