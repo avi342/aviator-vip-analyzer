@@ -279,7 +279,7 @@ private var primeiraLeituraOCR = true
                 text = if (painelExpandido) "RECOLHER PAINEL" else "MOSTRAR RESTANTE DO PAINEL"
             }
         }
-        tela.addView(botaoPainelCompleto, margem())
+        botaoPainelCompleto.visibility = View.GONE
         painelFrequencia = TextView(this).apply {
             textSize = 9f
             setTextColor(Color.WHITE)
@@ -318,7 +318,7 @@ private var primeiraLeituraOCR = true
 
         painelCompleto = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            visibility = View.VISIBLE
+            visibility = View.GONE
             addView(quadroRadarQuebras, margem())
             addView(painelFaixas, margem())
             addView(quadroPadroes, margem())
@@ -1256,6 +1256,16 @@ private fun atualizarPainelVisual() {
         }
         sinais += SinalRobo("Intervalo entre 10x+", casos, acertos)
 
+        // 5. Faixas: usa a faixa/metade mais repetida na janela recente e mede
+        // no histórico quantas vezes o próximo resultado foi >=3x.
+        val sinalFaixas = calcularSinalFaixas(serie)
+        sinais += SinalRobo("Análise de faixas", sinalFaixas.first, sinalFaixas.second)
+
+        // 6. Quebras: compara o número de quebras do ciclo atual com ciclos
+        // históricos encerrados por 10x+ e avalia o resultado após cada rosa.
+        val sinalQuebras = calcularSinalQuebras(serie)
+        sinais += SinalRobo("Radar de quebras", sinalQuebras.first, sinalQuebras.second)
+
         val ativos = sinais.filter { it.ativo }
         val linhas = mutableListOf<String>()
         if (ativos.isEmpty()) {
@@ -1728,6 +1738,99 @@ private fun atualizarPainelEstrategia() {
 
     // Conta mudanças entre combinações consecutivas de blocos azul/roxo.
     // A primeira combinação define a referência; cada combinação diferente soma uma quebra.
+    // Retorna casos/acertos da faixa mais recorrente identificada nas últimas 30 rodadas.
+    private fun calcularSinalFaixas(serie: List<Double>): Pair<Int, Int> {
+        if (serie.size < 3) return 0 to 0
+        val janela = serie.takeLast(30)
+        data class Candidato(val faixa: Int, val metadeBaixa: Boolean, val anteriorAcima: Boolean, val repeticoes: Int)
+        val candidatos = mutableListOf<Candidato>()
+        val faixas = janela.drop(1).map { it.toInt() }.filter { it >= 2 }.distinct()
+        for (faixa in faixas) {
+            for (metadeBaixa in listOf(true, false)) {
+                var abaixo = 0
+                var acima = 0
+                for (i in 1 until janela.size) {
+                    val v = janela[i]
+                    val pertence = if (metadeBaixa) v >= faixa.toDouble() && v < faixa + 0.50
+                        else v >= faixa + 0.50 && v < faixa + 1.0
+                    if (pertence) {
+                        if (janela[i - 1] < 2.0) abaixo++ else acima++
+                    }
+                }
+                if (abaixo != acima && maxOf(abaixo, acima) >= 2) {
+                    candidatos.add(Candidato(faixa, metadeBaixa, acima > abaixo, maxOf(abaixo, acima)))
+                }
+            }
+        }
+        val escolhido = candidatos.sortedWith(
+            compareByDescending<Candidato> { it.repeticoes }.thenBy { it.faixa }
+        ).firstOrNull() ?: return 0 to 0
+        var casos = 0
+        var acertos = 0
+        for (i in 1 until serie.size - 1) {
+            val v = serie[i]
+            val pertence = if (escolhido.metadeBaixa) v >= escolhido.faixa.toDouble() && v < escolhido.faixa + 0.50
+                else v >= escolhido.faixa + 0.50 && v < escolhido.faixa + 1.0
+            val anteriorCorreto = if (escolhido.anteriorAcima) serie[i - 1] >= 2.0 else serie[i - 1] < 2.0
+            if (pertence && anteriorCorreto) {
+                casos++
+                if (serie[i + 1] >= 3.0) acertos++
+            }
+        }
+        return casos to acertos
+    }
+
+    // Compara as quebras do ciclo ainda em formação com ciclos históricos.
+    // Cada caso é um ciclo encerrado por 10x+; acerto = rodada seguinte >=3x.
+    private fun calcularSinalQuebras(serie: List<Double>): Pair<Int, Int> {
+        if (serie.size < 3) return 0 to 0
+        fun contarQuebras(blocos: List<String>): Int {
+            if (blocos.size < 2) return -1
+            var anterior: String? = null
+            var quebras = 0
+            for (i in 1 until blocos.size) {
+                val b1 = blocos[i - 1]
+                val b2 = blocos[i]
+                val n1 = b1.drop(1).toIntOrNull() ?: continue
+                val n2 = b2.drop(1).toIntOrNull() ?: continue
+                val azul = if (b1.startsWith("A")) n1 else n2
+                val roxo = if (b1.startsWith("R")) n1 else n2
+                val padrao = "$azul:$roxo"
+                if (anterior != null && padrao != anterior) quebras++
+                anterior = padrao
+            }
+            return quebras
+        }
+        val historico = mutableListOf<Pair<Int, Double>>()
+        var blocos = mutableListOf<String>()
+        var cor: Int? = null
+        var quantidade = 0
+        fun fecharBloco() {
+            if (quantidade > 0 && cor != null) blocos.add((if (cor == 0) "A" else "R") + quantidade)
+            quantidade = 0
+        }
+        for (i in serie.indices) {
+            val categoria = categoriaValidador(serie[i])
+            if (categoria == 2) {
+                fecharBloco()
+                val quebras = contarQuebras(blocos)
+                if (quebras >= 0 && i + 1 < serie.size) historico.add(quebras to serie[i + 1])
+                blocos = mutableListOf()
+                cor = null
+            } else {
+                if (cor != null && cor != categoria) fecharBloco()
+                cor = categoria
+                quantidade++
+            }
+        }
+        // Mantém a mesma referência do Radar visual: somente blocos já fechados
+        // entram no cálculo do ciclo atual; o bloco ainda aberto não é contado.
+        val quebrasAtuais = contarQuebras(blocos)
+        if (quebrasAtuais < 0) return 0 to 0
+        val semelhantes = historico.filter { it.first == quebrasAtuais }
+        return semelhantes.size to semelhantes.count { it.second >= 3.0 }
+    }
+
     private data class RadarCiclo(val multiplicador: Double, val quebras: Int, val ultimoPadrao: String)
     private data class RadarAtual(val quebras: Int, val ultimoPadrao: String, val corAtual: Int)
 
