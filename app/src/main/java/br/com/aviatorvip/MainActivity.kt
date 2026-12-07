@@ -1267,14 +1267,17 @@ private fun atualizarPainelVisual() {
         sinais += SinalRobo("Radar de quebras", sinalQuebras.first, sinalQuebras.second)
 
         val ativos = sinais.filter { it.ativo }
+        val oportunidade = ativos.size >= 3
         val linhas = mutableListOf<String>()
-        if (ativos.isEmpty()) {
-            linhas += "ROBÔ 3x+ • NENHUMA OPORTUNIDADE ATIVA"
-            linhas += "Nenhum módulo atingiu a amostra e a frequência mínima."
-        } else {
-            linhas += if (ativos.size >= 2) "ROBÔ 3x+ • CONVERGÊNCIA: ${ativos.size} ANÁLISES" else "ROBÔ 3x+ • SINAL INDIVIDUAL"
+        if (!oportunidade) {
+            linhas += "ROBÔ 3x+ • AGUARDANDO CONVERGÊNCIA"
+            linhas += "Análises ativas: ${ativos.size}/6 • necessário: 3 de 6"
             ativos.forEach { linhas += "• ${it.nome}: ${it.taxa}% (${it.acertos}/${it.casos})" }
-            linhas += if (ativos.size >= 2) "Mais de uma análise coincide." else "Somente uma análise disparou."
+        } else {
+            linhas += "ROBÔ 3x+ • POSSÍVEL OPORTUNIDADE"
+            linhas += "CONVERGÊNCIA: ${ativos.size} DE 6 ANÁLISES"
+            ativos.forEach { linhas += "• ${it.nome}: ${it.taxa}% (${it.acertos}/${it.casos})" }
+            linhas += "Gatilho atingido: pelo menos 3 análises com 30% ou mais e mínimo de 2 casos."
         }
         linhas += "------------------------------"
         sinais.forEach { s -> linhas += "${s.nome}: ${s.taxa}% • ${s.acertos}/${s.casos}" + if (s.ativo) " • ATIVO" else "" }
@@ -1286,10 +1289,12 @@ private fun atualizarPainelVisual() {
             Color.rgb(20, 105, 125),
             Color.rgb(105, 65, 135),
             Color.rgb(135, 80, 35),
-            Color.rgb(35, 105, 75)
+            Color.rgb(35, 105, 75),
+            Color.rgb(160, 105, 35),
+            Color.rgb(125, 75, 145)
         )
         val separador = textoRobo.indexOf("------------------------------")
-        listOf("Reações semelhantes", "Padrão de cores", "Casas após 10x+", "Intervalo entre 10x+").forEachIndexed { index, nome ->
+        listOf("Reações semelhantes", "Padrão de cores", "Casas após 10x+", "Intervalo entre 10x+", "Análise de faixas", "Radar de quebras").forEachIndexed { index, nome ->
             Regex(Regex.escape(nome)).findAll(textoRobo).forEach { m ->
                 if (separador >= 0 && m.range.first > separador) {
                     // Lista detalhada: somente o nome colorido, sem fundo de etiqueta.
