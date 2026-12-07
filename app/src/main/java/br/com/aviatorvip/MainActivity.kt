@@ -318,12 +318,11 @@ private var primeiraLeituraOCR = true
 
         painelCompleto = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            addView(quadroRadarQuebras, margem())
-            addView(painelFaixas, margem())
+            visibility = View.VISIBLE
+            // Faixas e Radar de Quebras já fazem parte dos seis sinais do Robô.
+            // Mantém visíveis abaixo dele os padrões e a minutagem como módulos complementares.
             addView(quadroPadroes, margem())
         }
-        // Somente a análise azul/roxo e os painéis de repetição de Rosa/minutos ficam visíveis.
         tela.addView(painelCompleto, margem())
 
         painelEstrategia = TextView(this).apply { setTextColor(Color.WHITE); textSize = 14f }
@@ -1735,11 +1734,57 @@ private fun atualizarPainelEstrategia() {
             val intervalo = if (t0 > 0L && t1 > t0) tempo(t1 - t0) else "--"
             val casaTexto = if (anteriorIdx >= 0) "${casas}ª" else "—"
             Triple(casaTexto, "${serie[idx]}x", intervalo)
-        }.asReversed().take(5)
+        }.asReversed().take(6)
 
-
-
-
+        linha("ÚLTIMAS ROSAS • HORÁRIO, CASA E INTERVALO", 13f, Color.rgb(245,150,205), true)
+        val gradeRosas = GridLayout(this).apply {
+            columnCount = 2
+            rowCount = (registrosMinutagem10x.size + 1) / 2
+            useDefaultMargins = false
+            setPadding(1, 2, 1, 2)
+        }
+        if (registrosMinutagem10x.isEmpty()) {
+            linha("Aguardando multiplicadores 10x+ na janela de 60 minutos.", 11f, Color.LTGRAY)
+        } else {
+            registrosMinutagem10x.forEachIndexed { indice, registro ->
+                val idxRosa = rosasCrono.asReversed().getOrNull(indice) ?: -1
+                val horarioRosa = if (idxRosa >= 0) horariosJanela.getOrNull(idxRosa).orEmpty() else ""
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(5, 7, 5, 7)
+                    background = cartao(Color.rgb(34, 24, 43))
+                    addView(TextView(this@MainActivity).apply {
+                        text = registro.second
+                        textSize = 16f
+                        setTypeface(null, android.graphics.Typeface.BOLD)
+                        setTextColor(Color.rgb(255, 115, 190))
+                        gravity = Gravity.CENTER
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = horarioRosa.ifBlank { "--:--:--" }
+                        textSize = 12f
+                        setTextColor(Color.WHITE)
+                        gravity = Gravity.CENTER
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = "CASA ${registro.first}  •  ${registro.third}"
+                        textSize = 10f
+                        setTextColor(Color.rgb(120, 220, 255))
+                        gravity = Gravity.CENTER
+                    })
+                }
+                gradeRosas.addView(card, GridLayout.LayoutParams(
+                    GridLayout.spec(indice / 2, 1),
+                    GridLayout.spec(indice % 2, 1f)
+                ).apply {
+                    width = 0
+                    height = (76 * resources.displayMetrics.density).toInt()
+                    setMargins(3, 3, 3, 3)
+                })
+            }
+            quadroPadroes.addView(gradeRosas)
+        }
     }
 
     // Conta mudanças entre combinações consecutivas de blocos azul/roxo.
