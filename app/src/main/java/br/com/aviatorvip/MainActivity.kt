@@ -1299,11 +1299,11 @@ private fun atualizarPainelVisual() {
 
         val ativos = sinais.filter { it.ativo }
         val sinalCores = sinais.first { it.nome == "Padrão de cores" }
-        val sinalQuebras = sinais.first { it.nome == "Radar de quebras" }
+        val sinalQuebrasAtual = sinais.first { it.nome == "Radar de quebras" }
         painelGatilhoCores.visibility = if (sinalCores.ativo) View.VISIBLE else View.GONE
-        painelGatilhoQuebras.visibility = if (sinalQuebras.ativo) View.VISIBLE else View.GONE
+        painelGatilhoQuebras.visibility = if (sinalQuebrasAtual.ativo) View.VISIBLE else View.GONE
         painelGatilhoCores.text = "PADRÃO\nDE CORES\n\n${sinalCores.taxa}%\n${sinalCores.acertos}/${sinalCores.casos}"
-        painelGatilhoQuebras.text = "RADAR\nQUEBRAS\n\n${sinalQuebras.taxa}%\n${sinalQuebras.acertos}/${sinalQuebras.casos}"
+        painelGatilhoQuebras.text = "RADAR\nQUEBRAS\n\n${sinalQuebrasAtual.taxa}%\n${sinalQuebrasAtual.acertos}/${sinalQuebrasAtual.casos}"
         val oportunidade = ativos.size >= 3
         val linhas = mutableListOf<String>()
         if (!oportunidade) {
