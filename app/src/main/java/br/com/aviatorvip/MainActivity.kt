@@ -316,34 +316,31 @@ private var primeiraLeituraOCR = true
             typeface = android.graphics.Typeface.MONOSPACE
             background = cartao(Color.BLACK)
         }
+        // O painel do Robô ocupa toda a largura; os dois indicadores ficam compactos
+        // na própria área do gatilho, sem coluna lateral alta nem redução da fonte.
         painelGatilhoCores = TextView(this).apply {
             text = ""
             textSize = 10f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            setPadding(3, 5, 3, 5)
+            gravity = Gravity.CENTER_VERTICAL
+            setTextColor(Color.rgb(225, 190, 255))
+            setPadding(7, 2, 7, 2)
             background = cartao(Color.rgb(48, 29, 65))
             visibility = View.GONE
         }
         painelGatilhoQuebras = TextView(this).apply {
             text = ""
             textSize = 10f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            setPadding(3, 5, 3, 5)
+            gravity = Gravity.CENTER_VERTICAL
+            setTextColor(Color.rgb(225, 190, 255))
+            setPadding(7, 2, 7, 2)
             background = cartao(Color.rgb(48, 29, 65))
             visibility = View.GONE
         }
-        val colunaGatilhos = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(painelGatilhoCores, LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = 3 })
-            addView(painelGatilhoQuebras, LinearLayout.LayoutParams(-1, 0, 1f))
-        }
         val linhaRobo = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.TOP
-            addView(painelRobo, LinearLayout.LayoutParams(0, -2, 0.68f).apply { marginEnd = 4 })
-            addView(colunaGatilhos, LinearLayout.LayoutParams(0, -1, 0.32f))
+            orientation = LinearLayout.VERTICAL
+            addView(painelRobo, LinearLayout.LayoutParams(-1, -2))
+            addView(painelGatilhoCores, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 2 })
+            addView(painelGatilhoQuebras, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 2 })
         }
         tela.addView(linhaRobo, margem())
 
@@ -1302,8 +1299,8 @@ private fun atualizarPainelVisual() {
         val sinalQuebrasAtual = sinais.first { it.nome == "Radar de quebras" }
         painelGatilhoCores.visibility = if (sinalCores.ativo) View.VISIBLE else View.GONE
         painelGatilhoQuebras.visibility = if (sinalQuebrasAtual.ativo) View.VISIBLE else View.GONE
-        painelGatilhoCores.text = "PADRÃO\nDE CORES\n\n${sinalCores.taxa}%\n${sinalCores.acertos}/${sinalCores.casos}"
-        painelGatilhoQuebras.text = "RADAR\nQUEBRAS\n\n${sinalQuebrasAtual.taxa}%\n${sinalQuebrasAtual.acertos}/${sinalQuebrasAtual.casos}"
+        painelGatilhoCores.text = "PADRÃO DE CORES  •  ${sinalCores.taxa}%  •  ${sinalCores.acertos}/${sinalCores.casos}"
+        painelGatilhoQuebras.text = "RADAR DE QUEBRAS  •  ${sinalQuebrasAtual.taxa}%  •  ${sinalQuebrasAtual.acertos}/${sinalQuebrasAtual.casos}"
         val oportunidade = ativos.size >= 3
         val linhas = mutableListOf<String>()
         if (!oportunidade) {
@@ -1771,17 +1768,17 @@ private fun atualizarPainelEstrategia() {
             val intervalo = if (t0 > 0L && t1 > t0) tempo(t1 - t0) else "--"
             val casaTexto = if (anteriorIdx >= 0) "${casas}ª" else "—"
             Triple(casaTexto, "${serie[idx]}x", intervalo)
-        }.asReversed().take(6)
+        }.asReversed().take(30)
 
-        linha("ÚLTIMAS ROSAS • HORÁRIO, CASA E INTERVALO", 13f, Color.rgb(245,150,205), true)
+        linha("ÚLTIMAS 30 ROSAS • HORÁRIO E ORDEM", 12f, Color.rgb(245,150,205), true)
         val gradeRosas = GridLayout(this).apply {
-            columnCount = 2
-            rowCount = (registrosMinutagem10x.size + 1) / 2
+            columnCount = 5
+            rowCount = (registrosMinutagem10x.size + 4) / 5
             useDefaultMargins = false
-            setPadding(1, 2, 1, 2)
+            setPadding(1, 1, 1, 1)
         }
         if (registrosMinutagem10x.isEmpty()) {
-            linha("Aguardando multiplicadores 10x+ na janela de 60 minutos.", 11f, Color.LTGRAY)
+            linha("Aguardando multiplicadores 10x+ na janela de 60 minutos.", 10f, Color.LTGRAY)
         } else {
             registrosMinutagem10x.forEachIndexed { indice, registro ->
                 val idxRosa = rosasCrono.asReversed().getOrNull(indice) ?: -1
@@ -1789,38 +1786,40 @@ private fun atualizarPainelEstrategia() {
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    setPadding(5, 7, 5, 7)
+                    setPadding(2, 3, 2, 3)
                     background = cartao(Color.rgb(34, 24, 43))
                     addView(TextView(this@MainActivity).apply {
                         text = registro.second
-                        textSize = 16f
+                        textSize = 11f
                         setTypeface(null, android.graphics.Typeface.BOLD)
                         setTextColor(Color.rgb(255, 115, 190))
                         gravity = Gravity.CENTER
                     })
                     addView(TextView(this@MainActivity).apply {
                         text = horarioRosa.ifBlank { "--:--:--" }
-                        textSize = 12f
+                        textSize = 9f
                         setTextColor(Color.WHITE)
                         gravity = Gravity.CENTER
                     })
                     addView(TextView(this@MainActivity).apply {
-                        text = "CASA ${registro.first}  •  ${registro.third}"
-                        textSize = 10f
+                        text = "${indice + 1}ª • ${registro.third}"
+                        textSize = 8f
                         setTextColor(Color.rgb(120, 220, 255))
                         gravity = Gravity.CENTER
                     })
                 }
                 gradeRosas.addView(card, GridLayout.LayoutParams(
-                    GridLayout.spec(indice / 2, 1),
-                    GridLayout.spec(indice % 2, 1f)
+                    GridLayout.spec(indice / 5, 1),
+                    GridLayout.spec(indice % 5, 1f)
                 ).apply {
                     width = 0
-                    height = (76 * resources.displayMetrics.density).toInt()
-                    setMargins(3, 3, 3, 3)
+                    height = (48 * resources.displayMetrics.density).toInt()
+                    setMargins(2, 2, 2, 2)
                 })
             }
             quadroPadroes.addView(gradeRosas)
+        }
+
         }
     }
 
