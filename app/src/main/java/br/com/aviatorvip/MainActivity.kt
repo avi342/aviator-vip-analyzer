@@ -316,33 +316,7 @@ private var primeiraLeituraOCR = true
             typeface = android.graphics.Typeface.MONOSPACE
             background = cartao(Color.BLACK)
         }
-        // O painel do Robô ocupa toda a largura; os dois indicadores ficam compactos
-        // na própria área do gatilho, sem coluna lateral alta nem redução da fonte.
-        painelGatilhoCores = TextView(this).apply {
-            text = ""
-            textSize = 10f
-            gravity = Gravity.CENTER_VERTICAL
-            setTextColor(Color.rgb(225, 190, 255))
-            setPadding(7, 2, 7, 2)
-            background = cartao(Color.rgb(48, 29, 65))
-            visibility = View.GONE
-        }
-        painelGatilhoQuebras = TextView(this).apply {
-            text = ""
-            textSize = 10f
-            gravity = Gravity.CENTER_VERTICAL
-            setTextColor(Color.rgb(225, 190, 255))
-            setPadding(7, 2, 7, 2)
-            background = cartao(Color.rgb(48, 29, 65))
-            visibility = View.GONE
-        }
-        val linhaRobo = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(painelRobo, LinearLayout.LayoutParams(-1, -2))
-            addView(painelGatilhoCores, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 2 })
-            addView(painelGatilhoQuebras, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 2 })
-        }
-        tela.addView(linhaRobo, margem())
+        tela.addView(painelRobo, margem())
 
         painelCompleto = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1297,20 +1271,23 @@ private fun atualizarPainelVisual() {
         val ativos = sinais.filter { it.ativo }
         val sinalCores = sinais.first { it.nome == "Padrão de cores" }
         val sinalQuebrasAtual = sinais.first { it.nome == "Radar de quebras" }
-        painelGatilhoCores.visibility = if (sinalCores.ativo) View.VISIBLE else View.GONE
-        painelGatilhoQuebras.visibility = if (sinalQuebrasAtual.ativo) View.VISIBLE else View.GONE
-        painelGatilhoCores.text = "PADRÃO DE CORES  •  ${sinalCores.taxa}%  •  ${sinalCores.acertos}/${sinalCores.casos}"
-        painelGatilhoQuebras.text = "RADAR DE QUEBRAS  •  ${sinalQuebrasAtual.taxa}%  •  ${sinalQuebrasAtual.acertos}/${sinalQuebrasAtual.casos}"
+
         val oportunidade = ativos.size >= 3
         val linhas = mutableListOf<String>()
         if (!oportunidade) {
             linhas += "ROBÔ 3x+ • AGUARDANDO CONVERGÊNCIA"
             linhas += "Análises ativas: ${ativos.size}/6 • necessário: 3 de 6"
-            ativos.forEach { linhas += "• ${it.nome}: ${it.taxa}% (${it.acertos}/${it.casos})" }
+            ativos.forEach {
+                val recuo = if (it.nome == "Padrão de cores" || it.nome == "Radar de quebras") "                    " else ""
+                linhas += recuo + "• ${it.nome}: ${it.taxa}% (${it.acertos}/${it.casos})"
+            }
         } else {
             linhas += "ROBÔ 3x+ • POSSÍVEL OPORTUNIDADE"
             linhas += "CONVERGÊNCIA: ${ativos.size} DE 6 ANÁLISES"
-            ativos.forEach { linhas += "• ${it.nome}: ${it.taxa}% (${it.acertos}/${it.casos})" }
+            ativos.forEach {
+                val recuo = if (it.nome == "Padrão de cores" || it.nome == "Radar de quebras") "                    " else ""
+                linhas += recuo + "• ${it.nome}: ${it.taxa}% (${it.acertos}/${it.casos})"
+            }
             linhas += "Gatilho atingido: pelo menos 3 análises com 30% ou mais e mínimo de 2 casos."
         }
         linhas += "------------------------------"
@@ -1818,8 +1795,6 @@ private fun atualizarPainelEstrategia() {
                 })
             }
             quadroPadroes.addView(gradeRosas)
-        }
-
         }
     }
 
