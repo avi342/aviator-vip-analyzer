@@ -655,7 +655,7 @@ private fun processarOCR(texto: String) {
         val relatorio = Robo4Soma.analisar(resultados, marcasTempo)
         val texto = Robo4Soma.formatar(relatorio)
         val destacado = SpannableString(texto)
-        val linhas = texto.split("\\n")
+        val linhas = texto.split("\n")
         var inicio = 0
         linhas.forEach { linha ->
             val cor = when {
@@ -663,7 +663,7 @@ private fun processarOCR(texto: String) {
                 linha.startsWith("SOMA ATUAL:") -> Color.rgb(70, 220, 190)
                 linha.startsWith("MÉDIA HISTÓRICA:") -> Color.rgb(255, 105, 190)
                 linha.startsWith("ÚLTIMOS 2 CICLOS") -> Color.rgb(130, 190, 255)
-                linha.matches(Regex("^\\\\d\\\\) .*")) -> Color.rgb(205, 175, 255)
+                linha.matches(Regex("^\\d\\) .*")) -> Color.rgb(205, 175, 255)
                 else -> Color.WHITE
             }
             if (linha.isNotEmpty()) {
