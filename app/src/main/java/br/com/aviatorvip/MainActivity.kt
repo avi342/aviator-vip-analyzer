@@ -14,6 +14,11 @@ import android.os.Handler
 import android.os.Looper
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
 import android.widget.*
@@ -648,7 +653,29 @@ private fun processarOCR(texto: String) {
     private fun atualizarRobo4() {
         if (!::painelRobo4.isInitialized) return
         val relatorio = Robo4Soma.analisar(resultados, marcasTempo)
-        painelRobo4.text = Robo4Soma.formatar(relatorio)
+        val texto = Robo4Soma.formatar(relatorio)
+        val destacado = SpannableString(texto)
+        val linhas = texto.split("\\n")
+        var inicio = 0
+        linhas.forEach { linha ->
+            val cor = when {
+                linha.startsWith("INÍCIO:") -> Color.rgb(255, 205, 90)
+                linha.startsWith("SOMA ATUAL:") -> Color.rgb(70, 220, 190)
+                linha.startsWith("MÉDIA HISTÓRICA:") -> Color.rgb(255, 105, 190)
+                linha.startsWith("ÚLTIMOS 2 CICLOS") -> Color.rgb(130, 190, 255)
+                linha.matches(Regex("^\\\\d\\\\) .*")) -> Color.rgb(205, 175, 255)
+                else -> Color.WHITE
+            }
+            if (linha.isNotEmpty()) {
+                destacado.setSpan(ForegroundColorSpan(cor), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                if (linha.startsWith("INÍCIO:") || linha.startsWith("SOMA ATUAL:") ||
+                    linha.startsWith("MÉDIA HISTÓRICA:") || linha.startsWith("ÚLTIMOS 2 CICLOS")) {
+                    destacado.setSpan(StyleSpan(Typeface.BOLD), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+            inicio += linha.length + 1
+        }
+        painelRobo4.text = destacado
         painelRobo4.setTextColor(Color.WHITE)
     }
 
