@@ -92,8 +92,7 @@ object Robo4Soma {
             for (i in inicio + 1 until valores.size) semRosa += parteDecimal(valores[i])
             val comRosa = semRosa + parteDecimal(valores[inicio])
             val t0 = tempos.getOrNull(inicio) ?: 0L
-            val tAtual = tempos.lastOrNull() ?: 0L
-            val minutos = if (t0 > 0L && tAtual >= t0) (tAtual - t0) / 60000.0 else 0.0
+            val minutos = if (t0 > 0L && agora >= t0) (agora - t0) / 60000.0 else 0.0
             Atual(
                 rosaInicial = valores[inicio],
                 rodadas = (valores.size - inicio - 1).coerceAtLeast(0),
