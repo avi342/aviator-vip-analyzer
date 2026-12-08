@@ -660,16 +660,18 @@ private fun processarOCR(texto: String) {
         linhas.forEach { linha ->
             val cor = when {
                 linha.startsWith("INÍCIO:") -> Color.rgb(255, 205, 90)
-                linha.startsWith("SOMA ATUAL:") -> Color.rgb(70, 220, 190)
-                linha.startsWith("MÉDIA HISTÓRICA:") -> Color.rgb(255, 105, 190)
+                linha.startsWith("TEMPO DECORRIDO:") -> Color.rgb(70, 220, 190)
+                linha.startsWith("A •") -> Color.rgb(100, 190, 255)
+                linha.startsWith("B •") -> Color.rgb(255, 105, 190)
+                linha.startsWith("DESEMPENHO HISTÓRICO") -> Color.rgb(255, 215, 100)
                 linha.startsWith("ÚLTIMOS 2 CICLOS") -> Color.rgb(130, 190, 255)
                 linha.matches(Regex("^\\d\\) .*")) -> Color.rgb(205, 175, 255)
                 else -> Color.WHITE
             }
             if (linha.isNotEmpty()) {
                 destacado.setSpan(ForegroundColorSpan(cor), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                if (linha.startsWith("INÍCIO:") || linha.startsWith("SOMA ATUAL:") ||
-                    linha.startsWith("MÉDIA HISTÓRICA:") || linha.startsWith("ÚLTIMOS 2 CICLOS")) {
+                if (linha.startsWith("INÍCIO:") || linha.startsWith("TEMPO DECORRIDO:") || linha.startsWith("DESEMPENHO HISTÓRICO") ||
+                    linha.startsWith("ÚLTIMOS 2 CICLOS")) {
                     destacado.setSpan(StyleSpan(Typeface.BOLD), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
             }
