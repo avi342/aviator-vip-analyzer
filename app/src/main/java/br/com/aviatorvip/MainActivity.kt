@@ -46,6 +46,7 @@ private lateinit var historico: LinearLayout
     private lateinit var painelFaixas: LinearLayout
     private lateinit var quadroRadarQuebras: LinearLayout
     private lateinit var painelRobo: TextView
+    private lateinit var painelRobo4: TextView
     private lateinit var painelGatilhoCores: TextView
     private lateinit var painelGatilhoQuebras: TextView
     private data class Reacao(val alvo: Double, val antes: List<Double>, val depois: MutableList<Double>)
@@ -61,6 +62,7 @@ private lateinit var historico: LinearLayout
             atualizarContadorDezX()
             atualizarBibliotecaPadroes()
             atualizarRobo()
+            atualizarRobo4()
             atualizadorMinutos.postDelayed(this, 1000L)
         }
     }
@@ -317,6 +319,15 @@ private var primeiraLeituraOCR = true
             background = cartao(Color.BLACK)
         }
         tela.addView(painelRobo, margem())
+        painelRobo4 = TextView(this).apply {
+            text = "ROBÔ 4 • SOMA DECIMAL\\nAguardando resultados..."
+            textSize = 10f
+            setTextColor(Color.WHITE)
+            setPadding(6, 5, 6, 5)
+            typeface = android.graphics.Typeface.MONOSPACE
+            background = cartao(Color.rgb(12, 18, 28))
+        }
+        tela.addView(painelRobo4, margem())
 
         painelCompleto = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -347,6 +358,7 @@ private var primeiraLeituraOCR = true
         atualizarReacoes()
         atualizarPadraoCores30()
         atualizarRobo()
+        atualizarRobo4()
         atualizadorMinutos.post(atualizarMinutosRunnable)
 
     }
@@ -631,6 +643,13 @@ private fun processarOCR(texto: String) {
             .putString("${prefixo}_horarios", horarios.joinToString("|"))
             .putString("${prefixo}_tempos", marcasTempo.joinToString(","))
             .apply()
+    }
+
+    private fun atualizarRobo4() {
+        if (!::painelRobo4.isInitialized) return
+        val relatorio = Robo4Soma.analisar(resultados, marcasTempo)
+        painelRobo4.text = Robo4Soma.formatar(relatorio)
+        painelRobo4.setTextColor(Color.WHITE)
     }
 
     private fun contarRosasDesdeUltimo40x(): Int {
