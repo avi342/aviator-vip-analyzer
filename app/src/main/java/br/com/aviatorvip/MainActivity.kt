@@ -53,6 +53,7 @@ private lateinit var historico: LinearLayout
     private lateinit var painelRobo: TextView
     private lateinit var painelRobo4: TextView
     private lateinit var painelRobo5: TextView
+    private lateinit var painelQualidade: TextView
     private lateinit var painelGatilhoCores: TextView
     private lateinit var painelGatilhoQuebras: TextView
     private data class Reacao(val alvo: Double, val antes: List<Double>, val depois: MutableList<Double>)
@@ -70,6 +71,7 @@ private lateinit var historico: LinearLayout
             atualizarRobo()
             atualizarRobo4()
             atualizarRobo5()
+            atualizarPainelQualidade()
             atualizadorMinutos.postDelayed(this, 1000L)
         }
     }
@@ -346,6 +348,14 @@ private var primeiraLeituraOCR = true
             background = cartao(Color.rgb(12, 18, 28))
         }
         tela.addView(painelRobo5, margem())
+        painelQualidade = TextView(this).apply {
+            text = "ANÁLISE DE QUALIDADE • OBSERVAÇÃO\nAguardando histórico de 60 minutos..."
+            textSize = 11f
+            setTextColor(Color.WHITE)
+            setPadding(9, 7, 9, 7)
+            background = cartao(Color.rgb(24, 28, 36))
+        }
+        tela.addView(painelQualidade, margem())
 
         painelCompleto = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -662,6 +672,54 @@ private fun processarOCR(texto: String) {
             .putString("${prefixo}_horarios", horarios.joinToString("|"))
             .putString("${prefixo}_tempos", marcasTempo.joinToString(","))
             .apply()
+    }
+
+    private fun atualizarPainelQualidade() {
+        if (!::painelQualidade.isInitialized) return
+        val agora = System.currentTimeMillis()
+        val serie = resultados.asReversed()
+        val tempos = marcasTempo.asReversed()
+        val amostraInicio = agora - 40L * 60_000L
+        val amostraFim = agora - 20L * 60_000L
+        val baseInicio = agora - 60L * 60_000L
+        val atrasado = serie.indices.filter { i ->
+            val t = tempos.getOrNull(i) ?: 0L
+            t in amostraInicio until amostraFim
+        }.map { serie[it] }
+        val referencia = serie.indices.filter { i ->
+            val t = tempos.getOrNull(i) ?: 0L
+            t in baseInicio until amostraInicio
+        }.map { serie[it] }
+        fun pct(lista: List<Double>, teste: (Double) -> Boolean): Int =
+            if (lista.isEmpty()) 0 else (100.0 * lista.count(teste) / lista.size).toInt()
+        val baixa = pct(atrasado) { it < 2.0 }
+        val media = pct(atrasado) { it >= 2.0 }
+        val alta = pct(atrasado) { it >= 10.0 }
+        val baixaBase = pct(referencia) { it < 2.0 }
+        val mediaBase = pct(referencia) { it >= 2.0 }
+        val status = when {
+            atrasado.size < 10 || referencia.size < 10 -> "AGUARDANDO AMOSTRA"
+            media >= mediaBase + 5 && baixa <= baixaBase -> "FAVORÁVEL"
+            media <= mediaBase - 5 && baixa >= baixaBase -> "DESFAVORÁVEL"
+            else -> "MISTO / ESTÁVEL"
+        }
+        val cor = when (status) {
+            "FAVORÁVEL" -> Color.rgb(80, 220, 140)
+            "DESFAVORÁVEL" -> Color.rgb(255, 130, 120)
+            else -> Color.rgb(255, 205, 100)
+        }
+        val texto = buildString {
+            append("QUALIDADE DO GRÁFICO • TESTE INDEPENDENTE\\n")
+            append("$status • janela atrasada: 20–40 min\\n")
+            append("Amostra: ${atrasado.size} rodadas • referência: ${referencia.size}\\n")
+            append("Na janela: <2x $baixa% • 2x+ $media% • 10x+ $alta%\\n")
+            append("Referência anterior: <2x $baixaBase% • 2x+ $mediaBase%\\n")
+            append("Somente observação: não altera nem bloqueia os Robôs 4 e 5.")
+        }
+        val destaque = SpannableString(texto)
+        val pos = texto.indexOf(status)
+        if (pos >= 0) destaque.setSpan(ForegroundColorSpan(cor), pos, pos + status.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        painelQualidade.text = destaque
     }
 
     private fun atualizarRobo4() {
