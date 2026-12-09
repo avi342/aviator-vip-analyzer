@@ -112,7 +112,7 @@ object Robo4Soma {
     }
 
     fun formatar(r: Relatorio): String {
-        val a = r.atual ?: return "ROBÔ 4 • RADAR 6x+\\nAGUARDANDO ROSA 6x+"
+        val a = r.atual ?: return "ROBÔ 4 • RADAR 6x+\nAGUARDANDO ROSA 6x+"
         val ativaA = abs(a.somaSemRosa - a.minutosDecorridos) <= TOLERANCIA_MIN
         val ativaB = abs(a.somaComRosa - a.minutosDecorridos) <= TOLERANCIA_MIN
         val status = when {
@@ -130,12 +130,12 @@ object Robo4Soma {
             else -> "EMPATE: A / B"
         }
         return buildString {
-            append("ROBÔ 4 • RADAR 6x+\\n")
-            append(String.format(Locale.US, "BASE %.2fx   •   TEMPO %.1f MIN   •   CASAS %d\\n",
+            append("ROBÔ 4 • RADAR 6x+\n")
+            append(String.format(Locale.US, "BASE %.2fx   •   TEMPO %.1f MIN   •   CASAS %d\n",
                 a.rosaInicial, a.minutosDecorridos, a.rodadas))
-            append(String.format(Locale.US, "SOMA A  %.2f MIN   •   %d%% (%d/%d)\\n",
+            append(String.format(Locale.US, "SOMA A  %.2f MIN   •   %d%% (%d/%d)\n",
                 a.somaSemRosa, pctA.toInt(), r.acertosSemRosa, r.total))
-            append(String.format(Locale.US, "SOMA B  %.2f MIN   •   %d%% (%d/%d)\\n",
+            append(String.format(Locale.US, "SOMA B  %.2f MIN   •   %d%% (%d/%d)\n",
                 a.somaComRosa, pctB.toInt(), r.acertosComRosa, r.total))
             append("$status   •   $melhor")
         }
