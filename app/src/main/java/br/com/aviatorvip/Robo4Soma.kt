@@ -113,41 +113,43 @@ object Robo4Soma {
 
     fun formatar(r: Relatorio): String {
         val sb = StringBuilder()
-        sb.append("ROBÔ 4 • RADAR DA PRÓXIMA ROSA 6x+\n")
+        sb.append("ROBÔ 4 • RADAR 6x+\\n")
         val a = r.atual
         if (a == null) {
-            sb.append("AGUARDANDO ROSA 6x+ PARA INICIAR\n")
-        } else {
-            sb.append(String.format(Locale.US, "INÍCIO: %.2fx  •  %d rodadas\n", a.rosaInicial, a.rodadas))
-            sb.append(String.format(Locale.US, "TEMPO DECORRIDO: %.1f min\n", a.minutosDecorridos))
-            sb.append(String.format(Locale.US, "A • SEM ROSA INICIAL: %.2f min\n", a.somaSemRosa))
-            sb.append(String.format(Locale.US, "B • COM ROSA INICIAL: %.2f min\n", a.somaComRosa))
-            sb.append(statusJanela("A", a.somaSemRosa, a.minutosDecorridos))
-            sb.append(statusJanela("B", a.somaComRosa, a.minutosDecorridos))
+            sb.append("AGUARDANDO ROSA 6x+")
+            return sb.toString()
         }
 
-        sb.append("\nDESEMPENHO HISTÓRICO • TOLERÂNCIA ±1 MIN\n")
-        if (r.total == 0) {
-            sb.append("Aguardando ciclos fechados com horários válidos.\n")
-        } else {
+        sb.append(String.format(Locale.US, "BASE %.2fx • %d casas • %.1f min\\n",
+            a.rosaInicial, a.rodadas, a.minutosDecorridos))
+        sb.append(String.format(Locale.US, "SOMA A %.2f min  |  B %.2f min\\n",
+            a.somaSemRosa, a.somaComRosa))
+
+        val ativaA = abs(a.somaSemRosa - a.minutosDecorridos) <= TOLERANCIA_MIN
+        val ativaB = abs(a.somaComRosa - a.minutosDecorridos) <= TOLERANCIA_MIN
+        val sinal = when {
+            ativaA && ativaB -> "JANELA ATIVA • A e B"
+            ativaA -> "JANELA ATIVA • A"
+            ativaB -> "JANELA ATIVA • B"
+            a.somaSemRosa - a.minutosDecorridos > TOLERANCIA_MIN &&
+                a.somaComRosa - a.minutosDecorridos > TOLERANCIA_MIN -> "AGUARDANDO JANELA"
+            else -> "JANELA PASSOU"
+        }
+        sb.append(sinal).append("\\n")
+
+        if (r.total > 0) {
             val pctA = 100.0 * r.acertosSemRosa / r.total
             val pctB = 100.0 * r.acertosComRosa / r.total
-            sb.append(String.format(Locale.US, "A • SEM ROSA: %d/%d (%.0f%%)\n", r.acertosSemRosa, r.total, pctA))
-            sb.append(String.format(Locale.US, "B • COM ROSA: %d/%d (%.0f%%)\n", r.acertosComRosa, r.total, pctB))
-        }
-
-        sb.append("\nÚLTIMOS 2 CICLOS • ROSA FINAL SÓ CONFIRMA\n")
-        if (r.ciclos.isEmpty()) {
-            sb.append("Ainda não há ciclos completos.\n")
-        } else {
-            r.ciclos.forEachIndexed { index, c ->
-                sb.append(String.format(Locale.US, "%d) %.2fx → %.2fx • real %.1f min\n", index + 1, c.rosaInicial, c.rosaFinal, c.minutosReais))
-                sb.append(String.format(Locale.US, "   A %.2f (%s) • B %.2f (%s)\n",
-                    c.somaSemRosa, resultado(c.acertoSemRosa, c.erroSemRosa),
-                    c.somaComRosa, resultado(c.acertoComRosa, c.erroComRosa)))
+            val melhor = when {
+                pctA > pctB -> "MELHOR: A"
+                pctB > pctA -> "MELHOR: B"
+                else -> "EMPATE: A/B"
             }
+            sb.append(String.format(Locale.US, "%s • A %.0f%% (%d/%d) • B %.0f%% (%d/%d)",
+                melhor, pctA, r.acertosSemRosa, r.total, pctB, r.acertosComRosa, r.total))
+        } else {
+            sb.append("HISTÓRICO: aguardando ciclos")
         }
-        sb.append("A soma não prevê resultado garantido; é um teste estatístico.")
         return sb.toString()
     }
 
