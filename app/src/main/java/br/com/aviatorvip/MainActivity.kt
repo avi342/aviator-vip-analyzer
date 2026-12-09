@@ -52,6 +52,7 @@ private lateinit var historico: LinearLayout
     private lateinit var quadroRadarQuebras: LinearLayout
     private lateinit var painelRobo: TextView
     private lateinit var painelRobo4: TextView
+    private lateinit var painelRobo5: TextView
     private lateinit var painelGatilhoCores: TextView
     private lateinit var painelGatilhoQuebras: TextView
     private data class Reacao(val alvo: Double, val antes: List<Double>, val depois: MutableList<Double>)
@@ -68,6 +69,7 @@ private lateinit var historico: LinearLayout
             atualizarBibliotecaPadroes()
             atualizarRobo()
             atualizarRobo4()
+            atualizarRobo5()
             atualizadorMinutos.postDelayed(this, 1000L)
         }
     }
@@ -334,6 +336,16 @@ private var primeiraLeituraOCR = true
             background = cartao(Color.rgb(12, 18, 28))
         }
         tela.addView(painelRobo4, margem())
+        painelRobo5 = TextView(this).apply {
+            text = "ROBÔ 5 • RADAR 4x+\\nAguardando referência 4x+..."
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            setPadding(9, 8, 9, 8)
+            typeface = Typeface.DEFAULT
+            setLineSpacing(2f, 1.05f)
+            background = cartao(Color.rgb(12, 18, 28))
+        }
+        tela.addView(painelRobo5, margem())
 
         painelCompleto = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -365,6 +377,7 @@ private var primeiraLeituraOCR = true
         atualizarPadraoCores30()
         atualizarRobo()
         atualizarRobo4()
+        atualizarRobo5()
         atualizadorMinutos.post(atualizarMinutosRunnable)
 
     }
@@ -681,6 +694,39 @@ private fun processarOCR(texto: String) {
             inicio += linha.length + 1
         }
         painelRobo4.text = destacado
+    }
+
+    private fun atualizarRobo5() {
+        if (!::painelRobo5.isInitialized) return
+        val relatorio = Robo5Soma.analisar(resultados, marcasTempo)
+        val texto = Robo5Soma.formatar(relatorio)
+        val destacado = SpannableString(texto)
+        val linhas = texto.split("\\n")
+        var inicio = 0
+        linhas.forEach { linha ->
+            if (linha.isNotEmpty()) {
+                val cor = when {
+                    linha.startsWith("ROBÔ 5") -> Color.rgb(255, 190, 90)
+                    linha.startsWith("BASE") -> Color.WHITE
+                    linha.startsWith("SOMA A") -> Color.rgb(100, 200, 255)
+                    linha.startsWith("SOMA B") -> Color.rgb(255, 115, 190)
+                    linha.startsWith("JANELA ATIVA") -> Color.rgb(90, 235, 145)
+                    linha.startsWith("< 2x") -> Color.rgb(255, 215, 100)
+                    else -> Color.LTGRAY
+                }
+                destacado.setSpan(ForegroundColorSpan(cor), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                if (linha.startsWith("ROBÔ 5") || linha.startsWith("JANELA ATIVA") ||
+                    linha.startsWith("AGUARDANDO JANELA") || linha.startsWith("MELHOR:")) {
+                    destacado.setSpan(StyleSpan(Typeface.BOLD), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                if (linha.startsWith("ROBÔ 5") || linha.startsWith("JANELA ATIVA") ||
+                    linha.startsWith("AGUARDANDO JANELA")) {
+                    destacado.setSpan(android.text.style.RelativeSizeSpan(1.12f), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+            inicio += linha.length + 1
+        }
+        painelRobo5.text = destacado
     }
 
     private fun contarRosasDesdeUltimo40x(): Int {
