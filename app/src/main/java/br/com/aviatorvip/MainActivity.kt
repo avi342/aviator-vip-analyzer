@@ -327,7 +327,7 @@ private var primeiraLeituraOCR = true
         }
         tela.addView(painelRobo, margem())
         painelRobo4 = TextView(this).apply {
-            text = "ROBÔ 4 • RADAR 6x+\\nAguardando rosa 6x+..."
+            text = "ROBÔ 4 • RADAR 6x+\nAguardando rosa 6x+..."
             textSize = 13f
             setTextColor(Color.WHITE)
             setPadding(9, 8, 9, 8)
@@ -669,7 +669,7 @@ private fun processarOCR(texto: String) {
         val relatorio = Robo4Soma.analisar(resultados, marcasTempo)
         val texto = Robo4Soma.formatar(relatorio)
         val destacado = SpannableString(texto)
-        val linhas = texto.split("\\n")
+        val linhas = texto.split("\n")
         var inicio = 0
         linhas.forEach { linha ->
             if (linha.isNotEmpty()) {
