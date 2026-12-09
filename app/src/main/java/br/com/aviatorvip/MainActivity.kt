@@ -669,20 +669,30 @@ private fun processarOCR(texto: String) {
         val relatorio = Robo4Soma.analisar(resultados, marcasTempo)
         val texto = Robo4Soma.formatar(relatorio)
         val destacado = SpannableString(texto)
-        val linhas = texto.split("\n")
+        val linhas = texto.split("\\n")
         var inicio = 0
         linhas.forEach { linha ->
             if (linha.isNotEmpty()) {
                 val cor = when {
                     linha.startsWith("ROBÔ 4") -> Color.rgb(255, 190, 90)
                     linha.startsWith("BASE") -> Color.WHITE
-                    linha.startsWith("A ") -> Color.rgb(100, 200, 255)
-                    linha.startsWith("B ") -> Color.rgb(255, 115, 190)
+                    linha.startsWith("TEMPO") && linha.contains("SOMA A") -> Color.rgb(125, 205, 255)
+                    linha.startsWith("TEMPO") && linha.contains("SOMA B") -> Color.rgb(255, 145, 205)
                     linha.startsWith("JANELA ATIVA") -> Color.rgb(90, 235, 145)
                     linha.startsWith("FORA DA JANELA") -> Color.rgb(255, 190, 90)
                     else -> Color.LTGRAY
                 }
                 destacado.setSpan(ForegroundColorSpan(cor), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                if (linha.startsWith("TEMPO") && linha.contains("SOMA A")) {
+                    destacado.setSpan(android.text.style.BackgroundColorSpan(Color.rgb(18, 57, 83)),
+                        inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    destacado.setSpan(StyleSpan(Typeface.BOLD), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                if (linha.startsWith("TEMPO") && linha.contains("SOMA B")) {
+                    destacado.setSpan(android.text.style.BackgroundColorSpan(Color.rgb(83, 35, 65)),
+                        inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    destacado.setSpan(StyleSpan(Typeface.BOLD), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
                 if (linha.startsWith("ROBÔ 4") || linha.startsWith("JANELA ATIVA") ||
                     linha.startsWith("FORA DA JANELA") || linha.startsWith("MELHOR:")) {
                     destacado.setSpan(StyleSpan(Typeface.BOLD), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
