@@ -5,7 +5,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 
 /**
- * Robô 4 - radar experimental de aproximação da próxima rosa (10x+).
+ * Robô 4 - radar experimental de aproximação da próxima rosa (6x+).
  *
  * A soma é usada como estimativa de minutos desde a rosa inicial.
  * Método A: soma as casas decimais somente das rodadas posteriores à rosa inicial.
@@ -55,7 +55,7 @@ object Robo4Soma {
         // A tela mantém os resultados do mais novo para o mais antigo.
         val valores = resultadosRecentes.asReversed()
         val tempos = temposRecentes.asReversed()
-        val rosas = valores.indices.filter { valores[it] >= 10.0 }
+        val rosas = valores.indices.filter { valores[it] >= 6.0 }
         val ciclos = mutableListOf<Ciclo>()
 
         for (p in 0 until rosas.size - 1) {
@@ -113,10 +113,10 @@ object Robo4Soma {
 
     fun formatar(r: Relatorio): String {
         val sb = StringBuilder()
-        sb.append("ROBÔ 4 • RADAR DA PRÓXIMA ROSA 10x+\n")
+        sb.append("ROBÔ 4 • RADAR DA PRÓXIMA ROSA 6x+\n")
         val a = r.atual
         if (a == null) {
-            sb.append("AGUARDANDO ROSA 10x+ PARA INICIAR\n")
+            sb.append("AGUARDANDO ROSA 6x+ PARA INICIAR\n")
         } else {
             sb.append(String.format(Locale.US, "INÍCIO: %.2fx  •  %d rodadas\n", a.rosaInicial, a.rodadas))
             sb.append(String.format(Locale.US, "TEMPO DECORRIDO: %.1f min\n", a.minutosDecorridos))
