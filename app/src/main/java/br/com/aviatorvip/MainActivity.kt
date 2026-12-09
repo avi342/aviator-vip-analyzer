@@ -325,11 +325,12 @@ private var primeiraLeituraOCR = true
         }
         tela.addView(painelRobo, margem())
         painelRobo4 = TextView(this).apply {
-            text = "ROBÔ 4 • SOMA DECIMAL\\nAguardando resultados..."
-            textSize = 10f
+            text = "ROBÔ 4 • RADAR 6x+\\nAguardando rosa 6x+..."
+            textSize = 13f
             setTextColor(Color.WHITE)
-            setPadding(6, 5, 6, 5)
-            typeface = android.graphics.Typeface.MONOSPACE
+            setPadding(9, 8, 9, 8)
+            typeface = android.graphics.Typeface.DEFAULT
+            setLineSpacing(2f, 1.05f)
             background = cartao(Color.rgb(12, 18, 28))
         }
         tela.addView(painelRobo4, margem())
@@ -655,30 +656,31 @@ private fun processarOCR(texto: String) {
         val relatorio = Robo4Soma.analisar(resultados, marcasTempo)
         val texto = Robo4Soma.formatar(relatorio)
         val destacado = SpannableString(texto)
-        val linhas = texto.split("\n")
+        val linhas = texto.split("\\n")
         var inicio = 0
         linhas.forEach { linha ->
-            val cor = when {
-                linha.startsWith("INÍCIO:") -> Color.rgb(255, 205, 90)
-                linha.startsWith("TEMPO DECORRIDO:") -> Color.rgb(70, 220, 190)
-                linha.startsWith("A •") -> Color.rgb(100, 190, 255)
-                linha.startsWith("B •") -> Color.rgb(255, 105, 190)
-                linha.startsWith("DESEMPENHO HISTÓRICO") -> Color.rgb(255, 215, 100)
-                linha.startsWith("ÚLTIMOS 2 CICLOS") -> Color.rgb(130, 190, 255)
-                linha.matches(Regex("^\\d\\) .*")) -> Color.rgb(205, 175, 255)
-                else -> Color.WHITE
-            }
             if (linha.isNotEmpty()) {
+                val cor = when {
+                    linha.startsWith("ROBÔ 4") -> Color.rgb(255, 190, 90)
+                    linha.startsWith("BASE") -> Color.WHITE
+                    linha.startsWith("A ") -> Color.rgb(100, 200, 255)
+                    linha.startsWith("B ") -> Color.rgb(255, 115, 190)
+                    linha.startsWith("JANELA ATIVA") -> Color.rgb(90, 235, 145)
+                    linha.startsWith("FORA DA JANELA") -> Color.rgb(255, 190, 90)
+                    else -> Color.LTGRAY
+                }
                 destacado.setSpan(ForegroundColorSpan(cor), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                if (linha.startsWith("INÍCIO:") || linha.startsWith("TEMPO DECORRIDO:") || linha.startsWith("DESEMPENHO HISTÓRICO") ||
-                    linha.startsWith("ÚLTIMOS 2 CICLOS")) {
+                if (linha.startsWith("ROBÔ 4") || linha.startsWith("JANELA ATIVA") ||
+                    linha.startsWith("FORA DA JANELA") || linha.startsWith("MELHOR:")) {
                     destacado.setSpan(StyleSpan(Typeface.BOLD), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                if (linha.startsWith("ROBÔ 4") || linha.startsWith("JANELA ATIVA") || linha.startsWith("FORA DA JANELA")) {
+                    destacado.setSpan(android.text.style.RelativeSizeSpan(1.12f), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
             }
             inicio += linha.length + 1
         }
         painelRobo4.text = destacado
-        painelRobo4.setTextColor(Color.WHITE)
     }
 
     private fun contarRosasDesdeUltimo40x(): Int {
