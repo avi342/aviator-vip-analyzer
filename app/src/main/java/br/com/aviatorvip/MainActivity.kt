@@ -349,10 +349,12 @@ private var primeiraLeituraOCR = true
         }
         tela.addView(painelRobo5, margem())
         painelQualidade = TextView(this).apply {
-            text = "ANÁLISE DE QUALIDADE • OBSERVAÇÃO\nAguardando histórico de 60 minutos..."
-            textSize = 11f
+            text = "QUALIDADE 20–40 MIN  •  AGUARDANDO\\n<2x --%  |  2x+ --%  |  10x+ --%"
+            textSize = 9f
             setTextColor(Color.WHITE)
-            setPadding(9, 7, 9, 7)
+            setPadding(5, 3, 5, 3)
+            maxLines = 2
+            setLineSpacing(0f, 1f)
             background = cartao(Color.rgb(24, 28, 36))
         }
         tela.addView(painelQualidade, margem())
@@ -679,43 +681,36 @@ private fun processarOCR(texto: String) {
         val agora = System.currentTimeMillis()
         val serie = resultados.asReversed()
         val tempos = marcasTempo.asReversed()
-        val amostraInicio = agora - 40L * 60_000L
-        val amostraFim = agora - 20L * 60_000L
-        val baseInicio = agora - 60L * 60_000L
-        val atrasado = serie.indices.filter { i ->
+        val inicioAmostra = agora - 40L * 60_000L
+        val fimAmostra = agora - 20L * 60_000L
+        val inicioBase = agora - 60L * 60_000L
+        val amostra = serie.indices.filter { i ->
             val t = tempos.getOrNull(i) ?: 0L
-            t in amostraInicio until amostraFim
+            t in inicioAmostra until fimAmostra
         }.map { serie[it] }
-        val referencia = serie.indices.filter { i ->
+        val base = serie.indices.filter { i ->
             val t = tempos.getOrNull(i) ?: 0L
-            t in baseInicio until amostraInicio
+            t in inicioBase until inicioAmostra
         }.map { serie[it] }
         fun pct(lista: List<Double>, teste: (Double) -> Boolean): Int =
             if (lista.isEmpty()) 0 else (100.0 * lista.count(teste) / lista.size).toInt()
-        val baixa = pct(atrasado) { it < 2.0 }
-        val media = pct(atrasado) { it >= 2.0 }
-        val alta = pct(atrasado) { it >= 10.0 }
-        val baixaBase = pct(referencia) { it < 2.0 }
-        val mediaBase = pct(referencia) { it >= 2.0 }
+        val abaixo = pct(amostra) { it < 2.0 }
+        val acima = pct(amostra) { it >= 2.0 }
+        val rosa = pct(amostra) { it >= 10.0 }
+        val abaixoBase = pct(base) { it < 2.0 }
+        val acimaBase = pct(base) { it >= 2.0 }
         val status = when {
-            atrasado.size < 10 || referencia.size < 10 -> "AGUARDANDO AMOSTRA"
-            media >= mediaBase + 5 && baixa <= baixaBase -> "FAVORÁVEL"
-            media <= mediaBase - 5 && baixa >= baixaBase -> "DESFAVORÁVEL"
-            else -> "MISTO / ESTÁVEL"
+            amostra.size < 10 || base.size < 10 -> "AGUARDANDO"
+            acima >= acimaBase + 5 && abaixo <= abaixoBase -> "FAVORÁVEL"
+            acima <= acimaBase - 5 && abaixo >= abaixoBase -> "DESFAVORÁVEL"
+            else -> "MISTO"
         }
         val cor = when (status) {
             "FAVORÁVEL" -> Color.rgb(80, 220, 140)
             "DESFAVORÁVEL" -> Color.rgb(255, 130, 120)
             else -> Color.rgb(255, 205, 100)
         }
-        val texto = buildString {
-            append("QUALIDADE DO GRÁFICO • TESTE INDEPENDENTE\\n")
-            append("$status • janela atrasada: 20–40 min\\n")
-            append("Amostra: ${atrasado.size} rodadas • referência: ${referencia.size}\\n")
-            append("Na janela: <2x $baixa% • 2x+ $media% • 10x+ $alta%\\n")
-            append("Referência anterior: <2x $baixaBase% • 2x+ $mediaBase%\\n")
-            append("Somente observação: não altera nem bloqueia os Robôs 4 e 5.")
-        }
+        val texto = "QUALIDADE 20–40 MIN  •  $status\\n<2x $abaixo%  |  2x+ $acima%  |  10x+ $rosa%  •  n=${amostra.size}"
         val destaque = SpannableString(texto)
         val pos = texto.indexOf(status)
         if (pos >= 0) destaque.setSpan(ForegroundColorSpan(cor), pos, pos + status.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
