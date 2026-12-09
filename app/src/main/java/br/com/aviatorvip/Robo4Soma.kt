@@ -112,45 +112,30 @@ object Robo4Soma {
     }
 
     fun formatar(r: Relatorio): String {
-        val sb = StringBuilder()
-        sb.append("ROBÔ 4 • RADAR 6x+\\n")
-        val a = r.atual
-        if (a == null) {
-            sb.append("AGUARDANDO ROSA 6x+")
-            return sb.toString()
-        }
-
-        sb.append(String.format(Locale.US, "BASE %.2fx • %d casas • %.1f min\\n",
-            a.rosaInicial, a.rodadas, a.minutosDecorridos))
-        sb.append(String.format(Locale.US, "SOMA A %.2f min  |  B %.2f min\\n",
-            a.somaSemRosa, a.somaComRosa))
-
+        val a = r.atual ?: return "ROBÔ 4 • RADAR 6x+\\nAGUARDANDO ROSA 6x+"
         val ativaA = abs(a.somaSemRosa - a.minutosDecorridos) <= TOLERANCIA_MIN
         val ativaB = abs(a.somaComRosa - a.minutosDecorridos) <= TOLERANCIA_MIN
-        val sinal = when {
-            ativaA && ativaB -> "JANELA ATIVA • A e B"
+        val status = when {
+            ativaA && ativaB -> "JANELA ATIVA • A + B"
             ativaA -> "JANELA ATIVA • A"
             ativaB -> "JANELA ATIVA • B"
-            a.somaSemRosa - a.minutosDecorridos > TOLERANCIA_MIN &&
-                a.somaComRosa - a.minutosDecorridos > TOLERANCIA_MIN -> "AGUARDANDO JANELA"
-            else -> "JANELA PASSOU"
+            else -> "FORA DA JANELA"
         }
-        sb.append(sinal).append("\\n")
-
-        if (r.total > 0) {
-            val pctA = 100.0 * r.acertosSemRosa / r.total
-            val pctB = 100.0 * r.acertosComRosa / r.total
-            val melhor = when {
-                pctA > pctB -> "MELHOR: A"
-                pctB > pctA -> "MELHOR: B"
-                else -> "EMPATE: A/B"
-            }
-            sb.append(String.format(Locale.US, "%s • A %.0f%% (%d/%d) • B %.0f%% (%d/%d)",
-                melhor, pctA, r.acertosSemRosa, r.total, pctB, r.acertosComRosa, r.total))
-        } else {
-            sb.append("HISTÓRICO: aguardando ciclos")
+        val pctA = if (r.total > 0) 100.0 * r.acertosSemRosa / r.total else 0.0
+        val pctB = if (r.total > 0) 100.0 * r.acertosComRosa / r.total else 0.0
+        val melhor = when {
+            r.total == 0 -> "SEM HISTÓRICO"
+            pctA > pctB -> "MELHOR: A"
+            pctB > pctA -> "MELHOR: B"
+            else -> "EMPATE"
         }
-        return sb.toString()
+        return buildString {
+            append("ROBÔ 4 • RADAR 6x+\\n")
+            append(String.format(Locale.US, "BASE %.2fx   •   %.1f MIN\\n", a.rosaInicial, a.minutosDecorridos))
+            append(String.format(Locale.US, "A  %.2f MIN   •   %d%% (%d/%d)\\n", a.somaSemRosa, pctA.toInt(), r.acertosSemRosa, r.total))
+            append(String.format(Locale.US, "B  %.2f MIN   •   %d%% (%d/%d)\\n", a.somaComRosa, pctB.toInt(), r.acertosComRosa, r.total))
+            append("$status   •   $melhor")
+        }
     }
 
     private fun statusJanela(nome: String, alvo: Double, decorrido: Double): String {
