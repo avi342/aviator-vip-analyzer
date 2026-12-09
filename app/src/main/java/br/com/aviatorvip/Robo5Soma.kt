@@ -141,7 +141,7 @@ object Robo5Soma {
     }
 
     fun formatar(r: Relatorio): String {
-        val a = r.atual ?: return "ROBÔ 5 • RADAR 4x+\\nAGUARDANDO REFERÊNCIA 4x+"
+        val a = r.atual ?: return "ROBÔ 5 • RADAR 4x+\nAGUARDANDO REFERÊNCIA 4x+"
         val ativaA = abs(a.somaA - a.minutos) <= TOLERANCIA_MIN
         val ativaB = abs(a.somaB - a.minutos) <= TOLERANCIA_MIN
         val status = when {
@@ -161,11 +161,11 @@ object Robo5Soma {
         val baixoA = if (r.totalA > 0) 100.0 * r.abaixoA / r.totalA else 0.0
         val baixoB = if (r.totalB > 0) 100.0 * r.abaixoB / r.totalB else 0.0
         return buildString {
-            append("ROBÔ 5 • RADAR 4x+\\n")
-            append(String.format(Locale.US, "BASE %.2fx   •   TEMPO %.1f MIN   •   CASAS %d\\n", a.base, a.minutos, a.casas))
-            append(String.format(Locale.US, "SOMA A  %.2f MIN   •   %d%% (%d/%d)\\n", a.somaA, pctA.toInt(), r.acertosA, r.ciclos))
-            append(String.format(Locale.US, "SOMA B  %.2f MIN   •   %d%% (%d/%d)\\n", a.somaB, pctB.toInt(), r.acertosB, r.ciclos))
-            append("$status   •   $melhor\\n")
+            append("ROBÔ 5 • RADAR 4x+\n")
+            append(String.format(Locale.US, "BASE %.2fx   •   TEMPO %.1f MIN   •   CASAS %d\n", a.base, a.minutos, a.casas))
+            append(String.format(Locale.US, "SOMA A  %.2f MIN   •   %d%% (%d/%d)\n", a.somaA, pctA.toInt(), r.acertosA, r.ciclos))
+            append(String.format(Locale.US, "SOMA B  %.2f MIN   •   %d%% (%d/%d)\n", a.somaB, pctB.toInt(), r.acertosB, r.ciclos))
+            append("$status   •   $melhor\n")
             append(String.format(Locale.US, "< 2x NA JANELA   A %.1f%% (%d/%d)   •   B %.1f%% (%d/%d)",
                 baixoA, r.abaixoA, r.totalA, baixoB, r.abaixoB, r.totalB))
         }
