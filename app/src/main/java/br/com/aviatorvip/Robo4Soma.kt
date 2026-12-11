@@ -7,7 +7,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Robô 4: soma os multiplicadores completos entre referências 6x+.
+ * Robô 4: soma os multiplicadores completos do primeiro 4x+ ao próximo 4x+,
+ * incluindo as duas referências e todos os resultados entre elas.
  * Ao chegar à próxima referência, projeta o horário dela + a soma acumulada.
  */
 object Robo4Soma {
@@ -39,8 +40,10 @@ object Robo4Soma {
         for (i in valores.indices) {
             val valor = valores[i]
             if (!valor.isFinite() || valor < 0.0) continue
-            if (valor >= 6.0) {
+            if (valor >= 4.0) {
                 if (iniciou) {
+                    // Inclui também o multiplicador da referência final.
+                    soma = soma.add(BigDecimal.valueOf(valor))
                     val instante = tempos.getOrNull(i)?.takeIf { it > 0L }
                         ?: parseHorarioLocal(horas.getOrNull(i), agora)
                     val baseTexto = if (instante > 0L) formatarHorario(instante) else "--:--:--"
@@ -51,7 +54,8 @@ object Robo4Soma {
                 }
                 iniciou = true
                 base = valor
-                soma = BigDecimal.ZERO
+                // A soma começa incluindo a primeira referência 4x+.
+                soma = BigDecimal.valueOf(valor)
                 rodadas = 0
             } else if (iniciou) {
                 soma = soma.add(BigDecimal.valueOf(valor))
@@ -81,11 +85,11 @@ object Robo4Soma {
 
     fun formatar(relatorio: Relatorio): String {
         val ciclo = relatorio.ultimoCicloFechado
-            ?: return "ROBÔ 4 • SOMA 6x+\nAGUARDANDO PRÓXIMO 6x+"
+            ?: return "ROBÔ 4 • SOMA 4x+\nAGUARDANDO PRÓXIMO 4x+"
         return buildString {
-            append("ROBÔ 4 • SOMA 6x+\n")
+            append("ROBÔ 4 • SOMA 4x+\n")
             append(String.format(Locale.US, "%.2fx → %.2fx  •  %d RODADAS\n", ciclo.base, ciclo.referenciaFinal, ciclo.rodadas))
-            append(String.format(Locale.US, "SOMA: %.2f MIN  •  BASE: %s\n", ciclo.somaMinutos, ciclo.horarioReferencia))
+            append(String.format(Locale.US, "SOMA COMPLETA: %.2f MIN  •  BASE: %s\n", ciclo.somaMinutos, ciclo.horarioReferencia))
             append("HORÁRIO PROJETADO: ${ciclo.horarioProjetado}")
         }
     }
