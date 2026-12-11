@@ -2,13 +2,13 @@ package br.com.aviatorvip
 
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 /**
  * Robô 4: soma os multiplicadores completos entre referências 6x+.
- * Ao chegar a próxima referência, usa o horário dela como base e acrescenta
- * a soma (em minutos) para exibir o horário projetado.
+ * Ao chegar à próxima referência, projeta o horário dela + a soma acumulada.
  */
 object Robo4Soma {
     data class Atual(
@@ -19,17 +19,18 @@ object Robo4Soma {
         val horarioReferencia: String,
         val horarioProjetado: String
     )
-
     data class Relatorio(val ultimoCicloFechado: Atual?)
 
     fun analisar(
         resultadosRecentes: List<Double>,
         temposRecentes: List<Long>,
+        horariosRecentes: List<String> = emptyList(),
         agora: Long = System.currentTimeMillis()
     ): Relatorio {
         val valores = resultadosRecentes.asReversed()
         val tempos = temposRecentes.asReversed()
-        var aguardandoFechamento = false
+        val horas = horariosRecentes.asReversed()
+        var iniciou = false
         var base = 0.0
         var soma = BigDecimal.ZERO
         var rodadas = 0
@@ -39,30 +40,44 @@ object Robo4Soma {
             val valor = valores[i]
             if (!valor.isFinite() || valor < 0.0) continue
             if (valor >= 6.0) {
-                if (aguardandoFechamento) {
-                    val instanteReferencia = tempos.getOrNull(i) ?: 0L
-                    val horarioReferencia = if (instanteReferencia > 0L) {
-                        SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(instanteReferencia))
+                if (iniciou) {
+                    val instante = tempos.getOrNull(i)?.takeIf { it > 0L }
+                        ?: parseHorarioLocal(horas.getOrNull(i), agora)
+                    val baseTexto = if (instante > 0L) formatarHorario(instante) else "--:--:--"
+                    val projetado = if (instante > 0L) {
+                        formatarHorario(instante + soma.multiply(BigDecimal("60000")).toLong())
                     } else "--:--:--"
-                    val millisProjetados = if (instanteReferencia > 0L) {
-                        instanteReferencia + soma.multiply(BigDecimal("60000")).toLong()
-                    } else 0L
-                    val horarioProjetado = if (millisProjetados > 0L) {
-                        SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(millisProjetados))
-                    } else "--:--:--"
-                    ultimo = Atual(base, valor, rodadas, soma.toDouble(), horarioReferencia, horarioProjetado)
+                    ultimo = Atual(base, valor, rodadas, soma.toDouble(), baseTexto, projetado)
                 }
-                aguardandoFechamento = true
+                iniciou = true
                 base = valor
                 soma = BigDecimal.ZERO
                 rodadas = 0
-            } else if (aguardandoFechamento) {
+            } else if (iniciou) {
                 soma = soma.add(BigDecimal.valueOf(valor))
                 rodadas++
             }
         }
         return Relatorio(ultimo)
     }
+
+    private fun parseHorarioLocal(horario: String?, agora: Long): Long {
+        if (horario.isNullOrBlank() || horario == "--:--:--") return 0L
+        return try {
+            val parsed = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).apply { isLenient = false }.parse(horario)
+                ?: return 0L
+            val hora = Calendar.getInstance().apply { timeInMillis = agora }
+            val parte = Calendar.getInstance().apply { time = parsed }
+            hora.set(Calendar.HOUR_OF_DAY, parte.get(Calendar.HOUR_OF_DAY))
+            hora.set(Calendar.MINUTE, parte.get(Calendar.MINUTE))
+            hora.set(Calendar.SECOND, parte.get(Calendar.SECOND))
+            hora.set(Calendar.MILLISECOND, 0)
+            hora.timeInMillis
+        } catch (_: Exception) { 0L }
+    }
+
+    private fun formatarHorario(instante: Long): String =
+        SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(instante))
 
     fun formatar(relatorio: Relatorio): String {
         val ciclo = relatorio.ultimoCicloFechado
