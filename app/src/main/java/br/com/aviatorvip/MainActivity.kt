@@ -721,68 +721,49 @@ private fun processarOCR(texto: String) {
         if (!::painelRobo4.isInitialized) return
         val relatorio = Robo4Soma.analisar(resultados, marcasTempo)
         val texto = Robo4Soma.formatar(relatorio)
-        val destacado = SpannableString(texto)
+        val destaque = SpannableString(texto)
         val linhas = texto.split("\n")
         var inicio = 0
         linhas.forEach { linha ->
             if (linha.isNotEmpty()) {
                 val cor = when {
                     linha.startsWith("ROBÔ 4") -> Color.rgb(255, 190, 90)
-                    linha.startsWith("BASE") -> Color.WHITE
-                    linha.startsWith("SOMA A") -> Color.rgb(100, 200, 255)
-                    linha.startsWith("SOMA B") -> Color.rgb(255, 115, 190)
-                    linha.startsWith("JANELA ATIVA") -> Color.rgb(90, 235, 145)
-                    linha.startsWith("FORA DA JANELA") -> Color.rgb(255, 215, 100)
-                    else -> Color.LTGRAY
+                    linha.startsWith("SOMA ACUMULADA") -> Color.rgb(255, 115, 190)
+                    else -> Color.WHITE
                 }
-                destacado.setSpan(ForegroundColorSpan(cor), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                if (linha.startsWith("ROBÔ 4") || linha.startsWith("JANELA ATIVA") ||
-                    linha.startsWith("FORA DA JANELA") || linha.startsWith("MELHOR:")) {
-                    destacado.setSpan(StyleSpan(Typeface.BOLD), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                }
-                if (linha.startsWith("ROBÔ 4") || linha.startsWith("JANELA ATIVA") ||
-                    linha.startsWith("FORA DA JANELA")) {
-                    destacado.setSpan(android.text.style.RelativeSizeSpan(1.12f), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                destaque.setSpan(ForegroundColorSpan(cor), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                if (linha.startsWith("ROBÔ 4") || linha.startsWith("SOMA ACUMULADA")) {
+                    destaque.setSpan(StyleSpan(Typeface.BOLD), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
             }
             inicio += linha.length + 1
         }
-        painelRobo4.text = destacado
+        painelRobo4.text = destaque
     }
 
     private fun atualizarRobo5() {
         if (!::painelRobo5.isInitialized) return
         val relatorio = Robo5Soma.analisar(resultados, marcasTempo)
         val texto = Robo5Soma.formatar(relatorio)
-        val destacado = SpannableString(texto)
+        val destaque = SpannableString(texto)
         val linhas = texto.split("\n")
         var inicio = 0
         linhas.forEach { linha ->
             if (linha.isNotEmpty()) {
                 val cor = when {
                     linha.startsWith("ROBÔ 5") -> Color.rgb(255, 190, 90)
-                    linha.startsWith("BASE") -> Color.WHITE
-                    linha.startsWith("SOMA A") -> Color.rgb(100, 200, 255)
-                    linha.startsWith("SOMA B") -> Color.rgb(255, 115, 190)
-                    linha.startsWith("JANELA ATIVA") -> Color.rgb(90, 235, 145)
-                    linha.startsWith("< 2x") -> Color.rgb(255, 215, 100)
-                    else -> Color.LTGRAY
+                    linha.startsWith("SOMA ACUMULADA") -> Color.rgb(255, 115, 190)
+                    else -> Color.WHITE
                 }
-                destacado.setSpan(ForegroundColorSpan(cor), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                if (linha.startsWith("ROBÔ 5") || linha.startsWith("JANELA ATIVA") ||
-                    linha.startsWith("AGUARDANDO JANELA") || linha.startsWith("MELHOR:")) {
-                    destacado.setSpan(StyleSpan(Typeface.BOLD), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                }
-                if (linha.startsWith("ROBÔ 5") || linha.startsWith("JANELA ATIVA") ||
-                    linha.startsWith("AGUARDANDO JANELA")) {
-                    destacado.setSpan(android.text.style.RelativeSizeSpan(1.12f), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                destaque.setSpan(ForegroundColorSpan(cor), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                if (linha.startsWith("ROBÔ 5") || linha.startsWith("SOMA ACUMULADA")) {
+                    destaque.setSpan(StyleSpan(Typeface.BOLD), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
             }
             inicio += linha.length + 1
         }
-        painelRobo5.text = destacado
+        painelRobo5.text = destaque
     }
-
     private fun contarRosasDesdeUltimo40x(): Int {
         // Conta os resultados rosas nas últimas 300 rodadas.
         // Resultados azuis, roxos e 40x+ no meio não zeram a contagem.
