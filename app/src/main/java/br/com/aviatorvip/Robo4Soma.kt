@@ -1,8 +1,8 @@
 package br.com.aviatorvip
 
 import java.util.Locale
+import java.math.BigDecimal
 import kotlin.math.abs
-import kotlin.math.floor
 
 /**
  * Robô 4 - radar experimental de aproximação da próxima rosa (6x+).
@@ -65,20 +65,21 @@ object Robo4Soma {
             val t1 = tempos.getOrNull(fim) ?: 0L
             if (t0 <= 0L || t1 <= t0) continue
 
-            // Somar apenas o que já teria sido conhecido antes da rosa final.
-            var semRosa = 0.0
-            for (i in inicio + 1 until fim) semRosa += parteDecimal(valores[i])
-            val comRosa = semRosa + parteDecimal(valores[inicio])
+            // A soma usa apenas rodadas conhecidas antes da rosa que fecha o ciclo.
+            val somaAExata = somarPartesDecimais(valores, inicio + 1, fim)
+            val somaBExata = somaAExata.add(parteDecimalExata(valores[inicio]))
+            val somaA = somaAExata.toDouble()
+            val somaB = somaBExata.toDouble()
             val minutos = (t1 - t0) / 60000.0
-            val erroA = abs(semRosa - minutos)
-            val erroB = abs(comRosa - minutos)
+            val erroA = abs(somaA - minutos)
+            val erroB = abs(somaB - minutos)
 
             ciclos += Ciclo(
                 rosaInicial = valores[inicio],
                 rosaFinal = valores[fim],
                 rodadas = (fim - inicio - 1).coerceAtLeast(0),
-                somaSemRosa = semRosa,
-                somaComRosa = comRosa,
+                somaSemRosa = somaA,
+                somaComRosa = somaB,
                 minutosReais = minutos,
                 erroSemRosa = erroA,
                 erroComRosa = erroB,
@@ -88,16 +89,17 @@ object Robo4Soma {
         }
 
         val atual = rosas.lastOrNull()?.let { inicio ->
-            var semRosa = 0.0
-            for (i in inicio + 1 until valores.size) semRosa += parteDecimal(valores[i])
-            val comRosa = semRosa + parteDecimal(valores[inicio])
+            val somaAExata = somarPartesDecimais(valores, inicio + 1, valores.size)
+            val somaBExata = somaAExata.add(parteDecimalExata(valores[inicio]))
+            val somaA = somaAExata.toDouble()
+            val somaB = somaBExata.toDouble()
             val t0 = tempos.getOrNull(inicio) ?: 0L
             val minutos = if (t0 > 0L && agora >= t0) (agora - t0) / 60000.0 else 0.0
             Atual(
                 rosaInicial = valores[inicio],
                 rodadas = (valores.size - inicio - 1).coerceAtLeast(0),
-                somaSemRosa = semRosa,
-                somaComRosa = comRosa,
+                somaSemRosa = somaA,
+                somaComRosa = somaB,
                 minutosDecorridos = minutos
             )
         }
@@ -141,23 +143,16 @@ object Robo4Soma {
         }
     }
 
-    private fun statusJanela(nome: String, alvo: Double, decorrido: Double): String {
-        val diferenca = alvo - decorrido
-        return when {
-            decorrido == 0.0 -> "$nome • aguardando horários válidos\n"
-            abs(diferenca) <= TOLERANCIA_MIN -> String.format(Locale.US, "$nome • JANELA ±1 MIN ATIVA (alvo %.2f)\n", alvo)
-            diferenca > TOLERANCIA_MIN -> String.format(Locale.US, "$nome • faltam %.1f min para a janela\n", diferenca - TOLERANCIA_MIN)
-            else -> "$nome • janela estimada passou\n"
+    private fun somarPartesDecimais(valores: List<Double>, inicio: Int, fimExclusivo: Int): BigDecimal {
+        var soma = BigDecimal.ZERO
+        for (i in inicio until fimExclusivo) {
+            soma = soma.add(parteDecimalExata(valores[i]))
         }
+        return soma
     }
 
-    private fun resultado(acerto: Boolean, erro: Double): String =
-        String.format(Locale.US, "%s, erro %.1f min", if (acerto) "ACERTO" else "ERRO", erro)
-
-    private fun parteDecimal(valor: Double): Double {
-        // Preserva duas casas decimais do multiplicador.
-        val centavos = kotlin.math.round(valor * 100.0).toLong()
-        val inteiro = floor(valor).toLong()
-        return (centavos - inteiro * 100L) / 100.0
+    private fun parteDecimalExata(valor: Double): BigDecimal {
+        if (!valor.isFinite()) return BigDecimal.ZERO
+        return BigDecimal.valueOf(valor).remainder(BigDecimal.ONE).abs()
     }
 }
