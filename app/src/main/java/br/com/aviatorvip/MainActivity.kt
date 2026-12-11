@@ -329,7 +329,7 @@ private var primeiraLeituraOCR = true
         }
         tela.addView(painelRobo, margem())
         painelRobo4 = TextView(this).apply {
-            text = "ROBÔ 4 • RADAR 6x+\nAguardando rosa 6x+..."
+            text = "ROBÔ 4 • SOMA 6x+\nHORÁRIO PROJETADO: aguardando próximo 6x+..."
             textSize = 13f
             setTextColor(Color.WHITE)
             setPadding(9, 8, 9, 8)
@@ -339,7 +339,7 @@ private var primeiraLeituraOCR = true
         }
         tela.addView(painelRobo4, margem())
         painelRobo5 = TextView(this).apply {
-            text = "ROBÔ 5 • RADAR 4x+\nAguardando referência 4x+..."
+            text = "ROBÔ 5 • SOMA 4x+\nHORÁRIO PROJETADO: aguardando próximo 4x+..."
             textSize = 13f
             setTextColor(Color.WHITE)
             setPadding(9, 8, 9, 8)
