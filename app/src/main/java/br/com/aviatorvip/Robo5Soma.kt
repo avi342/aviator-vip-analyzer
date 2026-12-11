@@ -1,8 +1,8 @@
 package br.com.aviatorvip
 
 import java.util.Locale
+import java.math.BigDecimal
 import kotlin.math.abs
-import kotlin.math.floor
 
 /**
  * Robô 5 independente: trata multiplicadores >= 4x como referência rosa.
@@ -59,9 +59,13 @@ object Robo5Soma {
         var totalB = 0
 
         fun somarDecimais(inicio: Int, fim: Int): Pair<Double, Double> {
-            var a = 0.0
-            for (i in inicio + 1 until fim) a += parteDecimal(valores[i])
-            return a to (a + parteDecimal(valores[inicio]))
+            // A referência final é excluída da soma: ela apenas valida o ciclo.
+            var somaA = BigDecimal.ZERO
+            for (i in inicio + 1 until fim) {
+                somaA = somaA.add(parteDecimalExata(valores[i]))
+            }
+            val somaB = somaA.add(parteDecimalExata(valores[inicio]))
+            return somaA.toDouble() to somaB.toDouble()
         }
 
         fun contarJanela(inicio: Int, fim: Int, alvoMin: Double): Pair<Int, Int> {
@@ -171,9 +175,8 @@ object Robo5Soma {
         }
     }
 
-    private fun parteDecimal(valor: Double): Double {
-        val centavos = kotlin.math.round(valor * 100.0).toLong()
-        val inteiro = floor(valor).toLong()
-        return (centavos - inteiro * 100L) / 100.0
+    private fun parteDecimalExata(valor: Double): BigDecimal {
+        if (!valor.isFinite()) return BigDecimal.ZERO
+        return BigDecimal.valueOf(valor).remainder(BigDecimal.ONE).abs()
     }
 }
