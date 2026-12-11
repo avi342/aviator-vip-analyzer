@@ -7,9 +7,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Robô 4: soma os multiplicadores completos do primeiro 4x+ ao próximo 4x+,
- * incluindo as duas referências e todos os resultados entre elas.
- * Ao chegar à próxima referência, projeta o horário dela + a soma acumulada.
+ * Robô 4: soma os multiplicadores completos do primeiro resultado entre 4.00x e 4.99x
+ * até o próximo resultado nessa mesma faixa, incluindo as duas referências.
  */
 object Robo4Soma {
     data class Atual(
@@ -21,6 +20,8 @@ object Robo4Soma {
         val horarioProjetado: String
     )
     data class Relatorio(val ultimoCicloFechado: Atual?)
+
+    private fun ehReferencia4x(valor: Double): Boolean = valor >= 4.0 && valor < 5.0
 
     fun analisar(
         resultadosRecentes: List<Double>,
@@ -40,9 +41,8 @@ object Robo4Soma {
         for (i in valores.indices) {
             val valor = valores[i]
             if (!valor.isFinite() || valor < 0.0) continue
-            if (valor >= 4.0) {
+            if (ehReferencia4x(valor)) {
                 if (iniciou) {
-                    // Inclui também o multiplicador da referência final.
                     soma = soma.add(BigDecimal.valueOf(valor))
                     val instante = tempos.getOrNull(i)?.takeIf { it > 0L }
                         ?: parseHorarioLocal(horas.getOrNull(i), agora)
@@ -54,7 +54,6 @@ object Robo4Soma {
                 }
                 iniciou = true
                 base = valor
-                // A soma começa incluindo a primeira referência 4x+.
                 soma = BigDecimal.valueOf(valor)
                 rodadas = 0
             } else if (iniciou) {
@@ -85,9 +84,9 @@ object Robo4Soma {
 
     fun formatar(relatorio: Relatorio): String {
         val ciclo = relatorio.ultimoCicloFechado
-            ?: return "ROBÔ 4 • SOMA 4x+\nAGUARDANDO PRÓXIMO 4x+"
+            ?: return "ROBÔ 4 • SOMA 4.00–4.99x\nAGUARDANDO PRÓXIMA REFERÊNCIA"
         return buildString {
-            append("ROBÔ 4 • SOMA 4x+\n")
+            append("ROBÔ 4 • SOMA 4.00–4.99x\n")
             append(String.format(Locale.US, "%.2fx → %.2fx  •  %d RODADAS\n", ciclo.base, ciclo.referenciaFinal, ciclo.rodadas))
             append(String.format(Locale.US, "SOMA COMPLETA: %.2f MIN  •  BASE: %s\n", ciclo.somaMinutos, ciclo.horarioReferencia))
             append("HORÁRIO PROJETADO: ${ciclo.horarioProjetado}")
