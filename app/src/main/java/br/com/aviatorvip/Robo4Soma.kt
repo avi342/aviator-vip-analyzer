@@ -66,11 +66,11 @@ object Robo4Soma {
 
     fun formatar(relatorio: Relatorio): String {
         val ciclo = relatorio.ultimoCicloFechado
-            ?: return "ROBÔ 4 • SOMA 6x+\\nAGUARDANDO PRÓXIMO 6x+"
+            ?: return "ROBÔ 4 • SOMA 6x+\nAGUARDANDO PRÓXIMO 6x+"
         return buildString {
-            append("ROBÔ 4 • SOMA 6x+\\n")
-            append(String.format(Locale.US, "%.2fx → %.2fx  •  %d RODADAS\\n", ciclo.base, ciclo.referenciaFinal, ciclo.rodadas))
-            append(String.format(Locale.US, "SOMA: %.2f MIN  •  BASE: %s\\n", ciclo.somaMinutos, ciclo.horarioReferencia))
+            append("ROBÔ 4 • SOMA 6x+\n")
+            append(String.format(Locale.US, "%.2fx → %.2fx  •  %d RODADAS\n", ciclo.base, ciclo.referenciaFinal, ciclo.rodadas))
+            append(String.format(Locale.US, "SOMA: %.2f MIN  •  BASE: %s\n", ciclo.somaMinutos, ciclo.horarioReferencia))
             append("HORÁRIO PROJETADO: ${ciclo.horarioProjetado}")
         }
     }
