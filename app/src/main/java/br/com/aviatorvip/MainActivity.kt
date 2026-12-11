@@ -719,7 +719,7 @@ private fun processarOCR(texto: String) {
 
     private fun atualizarRobo4() {
         if (!::painelRobo4.isInitialized) return
-        val relatorio = Robo4Soma.analisar(resultados, marcasTempo)
+        val relatorio = Robo4Soma.analisar(resultados, marcasTempo, horarios)
         val texto = Robo4Soma.formatar(relatorio)
         val destaque = SpannableString(texto)
         val linhas = texto.split("\n")
@@ -743,7 +743,7 @@ private fun processarOCR(texto: String) {
 
     private fun atualizarRobo5() {
         if (!::painelRobo5.isInitialized) return
-        val relatorio = Robo5Soma.analisar(resultados, marcasTempo)
+        val relatorio = Robo5Soma.analisar(resultados, marcasTempo, horarios)
         val texto = Robo5Soma.formatar(relatorio)
         val destaque = SpannableString(texto)
         val linhas = texto.split("\n")
