@@ -72,26 +72,48 @@ class AppDabiDomReader(
 
         private const val SCRIPT = """
             (function() {
-              const selectors = [
-                '.payout', '.payouts-item', '.bubble-multiplier',
-                '[class*=payout]', '[class*=PayoutHistory]'
-              ];
+              const pattern = /(?:^|\\s)(\\d{1,5}(?:[.,]\\d{1,2})?)\\s*x\\b/ig;
               const found = [];
               const seen = new Set();
+
+              function collect(text) {
+                if (!text) return;
+                const normalized = text.replace(/\\s+/g, ' ').trim();
+                pattern.lastIndex = 0;
+                let match;
+                while ((match = pattern.exec(normalized)) !== null) {
+                  const value = match[1].replace(',', '.') + 'x';
+                  if (!seen.has(value)) {
+                    seen.add(value);
+                    found.push(value);
+                  }
+                  if (found.length >= 100) return;
+                }
+              }
+
+              // Read visible text from the current document, not just guessed CSS classes.
+              try { collect(document.body ? document.body.innerText : ''); } catch (_) {}
+
+              // Also inspect likely history/result nodes in the current same-origin document.
+              const selectors = [
+                '.payout', '.payouts-item', '.bubble-multiplier',
+                '[class*=payout]', '[class*=PayoutHistory]',
+                '[class*=history]', '[class*=multiplier]'
+              ];
               for (const selector of selectors) {
                 let nodes = [];
                 try { nodes = document.querySelectorAll(selector); } catch (_) {}
                 for (const node of nodes) {
-                  const value = (node.innerText || node.textContent || '')
-                    .replace(/\s+/g, ' ').trim();
-                  if (value && /\d[\d.,]*\s*x/i.test(value) && !seen.has(value)) {
-                    seen.add(value);
-                    found.push(value);
-                  }
+                  collect(node.innerText || node.textContent || '');
+                  if (found.length >= 100) break;
                 }
+                if (found.length >= 100) break;
               }
-              return JSON.stringify(found.slice(0, 100));
-            })();
-        """
+
+              // Report iframe presence for diagnosis; do not bypass cross-origin restrictions.
+              let frames = 0;
+              try { frames = document.querySelectorAll('iframe').length; } catch (_) {}
+              return JSON.stringify({values: found.slice(0, 100), iframeCount: frames});
+            })();"
     }
 }
