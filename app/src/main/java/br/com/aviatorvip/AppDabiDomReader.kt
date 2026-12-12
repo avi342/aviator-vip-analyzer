@@ -96,7 +96,7 @@ class AppDabiDomReader(
                 const multiplier = Number(match[1].replace(',', '.'));
                 if (!Number.isFinite(multiplier) || multiplier < 1 || multiplier >= 50000) continue;
                 const clock = match[2] || null;
-                const key = clock;
+                const key = clock + '@' + multiplier.toFixed(2);
                 if (!clock || seenRoundKeys.has(key)) continue;
                 seenRoundKeys.add(key);
                 values.push({multiplier: multiplier, clock: clock, raw: match[0].trim()});
