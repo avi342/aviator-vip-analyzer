@@ -32,7 +32,10 @@ class AppDabiDomReader(
             webView.evaluateJavascript(SCRIPT) { encoded ->
                 try {
                     val decoded = JSONTokener(encoded ?: "null").nextValue()
-                    val payload = decoded as org.json.JSONObject
+                    // evaluateJavascript JSON-encodes the string returned by JSON.stringify(...).
+                    // Decode the outer string before parsing the payload object.
+                    val payloadText = decoded as? String ?: decoded.toString()
+                    val payload = org.json.JSONObject(payloadText)
                     val rows = payload.optJSONArray("values") ?: JSONArray()
                     val iframeCount = payload.optInt("iframeCount", 0)
                     val values = LinkedHashSet<Double>()
