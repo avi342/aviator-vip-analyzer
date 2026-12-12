@@ -604,34 +604,51 @@ private var primeiraLeituraOCR = true
     
   
 private fun registrarResultadoAppDabi(valor: Double, horario: String) {
-    if (valor < 1.0 || valor >= 50000.0) return
-    if (!horario.matches(Regex("""\d{2}:\d{2}:\d{2}"""))) return
-    val agora = System.currentTimeMillis()
-    val prefs = getSharedPreferences("aviator", MODE_PRIVATE)
-    val data = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(agora))
-    val chaves = prefs.getStringSet("appdabi_round_keys", emptySet()).orEmpty().toMutableSet()
-    val chaveRodada = "$data|$horario|${String.format(Locale.US, "%.2f", valor)}"
-    if (!chaves.add(chaveRodada)) return
+    if (!valor.isFinite() || valor < 1.0 || valor >= 50000.0) return
+    if (!horario.matches(Regex("""\\d{2}:\\d{2}:\\d{2}"""))) return
+
     val partes = horario.split(":").mapNotNull { it.toIntOrNull() }
-    if (partes.size != 3) return
+    if (partes.size != 3 || partes[0] !in 0..23 || partes[1] !in 0..59 || partes[2] !in 0..59) return
+
+    val agora = System.currentTimeMillis()
     val cal = java.util.Calendar.getInstance().apply {
+        isLenient = false
         timeInMillis = agora
         set(java.util.Calendar.HOUR_OF_DAY, partes[0])
         set(java.util.Calendar.MINUTE, partes[1])
         set(java.util.Calendar.SECOND, partes[2])
         set(java.util.Calendar.MILLISECOND, 0)
     }
-    var instante = cal.timeInMillis
-    if (instante > agora + 12L * 60L * 60L * 1000L) instante -= 24L * 60L * 60L * 1000L
-    if (instante < agora - 12L * 60L * 60L * 1000L) instante += 24L * 60L * 60L * 1000L
+    val instante = try {
+        cal.timeInMillis
+    } catch (_: IllegalArgumentException) {
+        return
+    }
+    var instanteAjustado = instante
+    if (instanteAjustado > agora + 12L * 60L * 60L * 1000L) instanteAjustado -= 24L * 60L * 60L * 1000L
+    if (instanteAjustado < agora - 12L * 60L * 60L * 1000L) instanteAjustado += 24L * 60L * 60L * 1000L
+
+    val prefs = getSharedPreferences("aviator", MODE_PRIVATE)
+    val data = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(instanteAjustado))
+    val chaveRodada = "$data|$horario|${String.format(Locale.US, "%.2f", valor)}"
+    val chaves = prefs.getStringSet("appdabi_round_keys", emptySet()).orEmpty().toMutableSet()
+    if (chaveRodada in chaves) return
 
     resultados.add(0, valor)
     horarios.add(0, horario)
-    marcasTempo.add(0, instante)
+    marcasTempo.add(0, instanteAjustado)
     registrarReacao(valor)
     atualizarMonitoramentoVip(valor)
     salvar()
+
+    // Mantém o conjunto limitado para não crescer indefinidamente.
+    chaves.add(chaveRodada)
+    while (chaves.size > 3000) {
+        val primeira = chaves.firstOrNull() ?: break
+        chaves.remove(primeira)
+    }
     prefs.edit().putStringSet("appdabi_round_keys", chaves).apply()
+
     atualizarHistorico()
     atualizarContadorDezX()
     atualizarGrade()
