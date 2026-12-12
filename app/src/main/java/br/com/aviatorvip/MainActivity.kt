@@ -605,7 +605,7 @@ private var primeiraLeituraOCR = true
   
 private fun registrarResultadoAppDabi(valor: Double, horario: String) {
     if (!valor.isFinite() || valor < 1.0 || valor >= 50000.0) return
-    if (!horario.matches(Regex("""\\d{2}:\\d{2}:\\d{2}"""))) return
+    if (!horario.matches(Regex("""\d{2}:\d{2}:\d{2}"""))) return
 
     val partes = horario.split(":").mapNotNull { it.toIntOrNull() }
     if (partes.size != 3 || partes[0] !in 0..23 || partes[1] !in 0..59 || partes[2] !in 0..59) return
