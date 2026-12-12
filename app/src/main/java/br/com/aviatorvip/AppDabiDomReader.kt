@@ -122,6 +122,7 @@ class AppDabiDomReader(
               let frames = 0;
               try { frames = document.querySelectorAll('iframe').length; } catch (_) {}
               return JSON.stringify({values: found.slice(0, 100), iframeCount: frames});
-            })();"
+            })();
+        """
     }
 }
