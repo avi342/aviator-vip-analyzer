@@ -13,14 +13,14 @@ import java.util.Locale
  */
 class AppDabiDomReader(
     private val webView: WebView,
-    private val onCandidates: (List<Candidate>, List<Candidate>, Boolean) -> Unit,
+    private val onCandidates: (List<Candidate>, List<Candidate>) -> Unit,
     private val onStatus: (String) -> Unit
 ) {
     data class Candidate(val multiplier: Double, val clock: String?, val raw: String)
 
     private val handler = Handler(Looper.getMainLooper())
     private var active = false
-    private var lastSnapshot = "" 
+    private var lastSnapshot = ""
     private var baselineCaptured = false
     private val knownRoundKeys = LinkedHashSet<String>()
 
@@ -63,9 +63,8 @@ class AppDabiDomReader(
                             val iterator = knownRoundKeys.iterator()
                             if (iterator.hasNext()) { iterator.next(); iterator.remove() } else break
                         }
-                        val isBaseline = !baselineCaptured
                         baselineCaptured = true
-                        onCandidates(candidates, fresh, isBaseline)
+                        onCandidates(candidates, fresh)
                     }
                     onStatus(
                         if (candidates.isEmpty() && iframeCount > 0)
