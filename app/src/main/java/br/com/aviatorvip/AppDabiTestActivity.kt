@@ -65,10 +65,10 @@ class AppDabiTestActivity : Activity() {
                     if (reader == null) {
                         reader = AppDabiDomReader(
                             webView = this@AppDabiTestActivity.webView,
-                            onCandidates = { values ->
+                            onCandidates = { values, fresh, isBaseline ->
                                 // O MainActivity mantém o receptor ativo enquanto esta tela está aberta.
                                 // Envia do mais antigo para o mais recente, pois o Analyzer insere no topo.
-                                values.asReversed().forEach { item ->
+                                fresh.asReversed().forEach { item ->
                                     val clock = item.clock ?: return@forEach
                                     sendBroadcast(
                                         android.content.Intent("br.com.aviatorvip.ACTION_APPDABI_ROUND")
@@ -93,7 +93,7 @@ class AppDabiTestActivity : Activity() {
                                     } else {
                                         "RESULTADOS DETECTADOS\\n\\n" +
                                             lines.joinToString("\\n") +
-                                            "\\n\\nTotal com horário: ${withClock.size}\\nEnviados ao Analyzer; duplicados são filtrados."
+                                            "\\n\\nTotal com horário: ${withClock.size}\\nBase inicial: histórico bloqueado. Novas rodadas enviadas: ${fresh.size}."
                                     }
                                 }
                             },
