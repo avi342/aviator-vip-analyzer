@@ -1,6 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n\n    <uses-permission android:name="android.permission.INTERNET" />
-
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
 
@@ -9,6 +10,10 @@
         android:label="AirJet Analyzer"
         android:allowBackup="true"
         android:supportsRtl="true">
+
+        <activity
+            android:name=".AppDabiTestActivity"
+            android:exported="false" />
 
         <activity
             android:name=".MainActivity"
