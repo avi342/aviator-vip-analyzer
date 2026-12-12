@@ -96,9 +96,13 @@ private var primeiraLeituraOCR = true
 
     private val receptor = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            val texto = intent?.getStringExtra(
-                ScreenCaptureService.EXTRA_TEXT
-            ).orEmpty()
+            if (intent?.action == AppDabiTestActivity.ACTION_APPDABI_ROUND) {
+                val valor = intent.getDoubleExtra(AppDabiTestActivity.EXTRA_MULTIPLIER, Double.NaN)
+                val horario = intent.getStringExtra(AppDabiTestActivity.EXTRA_CLOCK).orEmpty()
+                if (valor.isFinite() && horario.isNotBlank()) registrarResultadoAppDabi(valor, horario)
+                return
+            }
+            val texto = intent?.getStringExtra(ScreenCaptureService.EXTRA_TEXT).orEmpty()
             processarOCR(texto)
         }
     }
@@ -579,7 +583,9 @@ private var primeiraLeituraOCR = true
 
     override fun onStart() {
         super.onStart()
-        val filtro = IntentFilter(ScreenCaptureService.ACTION_TEXT)
+        val filtro = IntentFilter(ScreenCaptureService.ACTION_TEXT).apply {
+            addAction(AppDabiTestActivity.ACTION_APPDABI_ROUND)
+        }
 
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(receptor, filtro, Context.RECEIVER_NOT_EXPORTED)
@@ -597,7 +603,51 @@ private var primeiraLeituraOCR = true
     }
     
   
-private fun processarOCR(texto: String) {
+private fun registrarResultadoAppDabi(valor: Double, horario: String) {
+    if (valor < 1.0 || valor >= 50000.0) return
+    if (!horario.matches(Regex("""\d{2}:\d{2}:\d{2}"""))) return
+    val agora = System.currentTimeMillis()
+    val prefs = getSharedPreferences("aviator", MODE_PRIVATE)
+    val data = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(agora))
+    val chaves = prefs.getStringSet("appdabi_round_keys", emptySet()).orEmpty().toMutableSet()
+    if (!chaves.add("$data|$horario")) return
+    val partes = horario.split(":").mapNotNull { it.toIntOrNull() }
+    if (partes.size != 3) return
+    val cal = java.util.Calendar.getInstance().apply {
+        timeInMillis = agora
+        set(java.util.Calendar.HOUR_OF_DAY, partes[0])
+        set(java.util.Calendar.MINUTE, partes[1])
+        set(java.util.Calendar.SECOND, partes[2])
+        set(java.util.Calendar.MILLISECOND, 0)
+    }
+    var instante = cal.timeInMillis
+    if (instante > agora + 12L * 60L * 60L * 1000L) instante -= 24L * 60L * 60L * 1000L
+    if (instante < agora - 12L * 60L * 60L * 1000L) instante += 24L * 60L * 60L * 1000L
+
+    resultados.add(0, valor)
+    horarios.add(0, horario)
+    marcasTempo.add(0, instante)
+    registrarReacao(valor)
+    atualizarMonitoramentoVip(valor)
+    salvar()
+    prefs.edit().putStringSet("appdabi_round_keys", chaves).apply()
+    atualizarHistorico()
+    atualizarContadorDezX()
+    atualizarGrade()
+    avaliarEstrategia()
+    atualizarBibliotecaPadroes()
+    atualizarRadarQuebras()
+    atualizarFrequencia()
+    atualizarReacoes()
+    atualizarPadraoCores30()
+    atualizarRobo()
+    atualizarRobo4()
+    atualizarRobo5()
+    atualizarPainelQualidade()
+    status.text = "AppDabi: resultado recebido $valor x • $horario"
+}
+
+    private fun processarOCR(texto: String) {
 
     if (texto.startsWith("PLATFORM:JETX:") || texto.startsWith("PLATFORM:AVIATOR:") || texto.startsWith("PLATFORM:SPACEMAN:")) {
         val novoJogo = when {
