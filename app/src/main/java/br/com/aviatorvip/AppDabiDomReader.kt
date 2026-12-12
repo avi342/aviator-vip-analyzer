@@ -13,14 +13,16 @@ import java.util.Locale
  */
 class AppDabiDomReader(
     private val webView: WebView,
-    private val onCandidates: (List<Candidate>) -> Unit,
+    private val onCandidates: (List<Candidate>, Boolean) -> Unit,
     private val onStatus: (String) -> Unit
 ) {
     data class Candidate(val multiplier: Double, val clock: String?, val raw: String)
 
     private val handler = Handler(Looper.getMainLooper())
     private var active = false
-    private var lastSnapshot = ""
+    private var lastSnapshot = "" 
+    private var baselineCaptured = false
+    private val knownRoundKeys = LinkedHashSet<String>()
 
     private val poll = object : Runnable {
         override fun run() {
@@ -52,15 +54,29 @@ class AppDabiDomReader(
                     }
                     if (snapshot != lastSnapshot) {
                         lastSnapshot = snapshot
-                        onCandidates(candidates)
+                        val fresh = ArrayList<Candidate>()
+                        candidates.forEach { item ->
+                            val key = String.format(Locale.US, "%.2f", item.multiplier) + "@" + (item.clock ?: "?")
+                            if (item.clock != null && knownRoundKeys.add(key) && baselineCaptured) fresh.add(item)
+                        }
+                        while (knownRoundKeys.size > 5000) {
+                            val iterator = knownRoundKeys.iterator()
+                            if (iterator.hasNext()) { iterator.next(); iterator.remove() } else break
+                        }
+                        val isBaseline = !baselineCaptured
+                        baselineCaptured = true
+                        onCandidates(candidates, isBaseline)
+                        if (!isBaseline && fresh.isNotEmpty()) onCandidates(fresh, false)
                     }
                     onStatus(
                         if (candidates.isEmpty() && iframeCount > 0)
                             "Nenhum resultado no documento principal; há $iframeCount iframe(s)."
                         else if (candidates.isEmpty())
                             "Nenhum multiplicador com horário encontrado no texto visível."
+                        else if (!baselineCaptured)
+                            "Capturando referência inicial; histórico não será enviado."
                         else
-                            "${candidates.size} candidatos; ${candidates.count { it.clock != null }} com horário. Validação pendente."
+                            "${candidates.size} candidatos visíveis; histórico inicial bloqueado."
                     )
                 } catch (_: Exception) {
                     onStatus("Não foi possível interpretar os dados DOM.")
