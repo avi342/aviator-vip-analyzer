@@ -15,8 +15,8 @@ import java.util.Locale
 
 /**
  * Read-only validation screen.
- * Candidate values are shown for manual verification and are NOT sent to
- * the Analyzer or strategy engines until the source is validated.
+ * Shows the visible snapshot and forwards only candidates first seen after
+ * the initial baseline to the Analyzer.
  */
 class AppDabiTestActivity : Activity() {
     private lateinit var webView: WebView
@@ -65,9 +65,9 @@ class AppDabiTestActivity : Activity() {
                     if (reader == null) {
                         reader = AppDabiDomReader(
                             webView = this@AppDabiTestActivity.webView,
-                            onCandidates = { values, fresh, isBaseline ->
+                            onCandidates = { values, fresh ->
                                 // O MainActivity mantém o receptor ativo enquanto esta tela está aberta.
-                                // Envia do mais antigo para o mais recente, pois o Analyzer insere no topo.
+                                // Só encaminha candidatos novos; a ordem será validada no aparelho.
                                 fresh.asReversed().forEach { item ->
                                     val clock = item.clock ?: return@forEach
                                     sendBroadcast(
