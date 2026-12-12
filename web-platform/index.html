@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d16">
+<title>Central de Análises</title>
+<style>
+:root{color-scheme:dark;--bg:#090d16;--panel:#111a29;--panel2:#0c1421;--line:#24344a;--muted:#91a2ba;--text:#edf4ff;--blue:#55b8ff;--purple:#bd91ff;--pink:#ff78b5;--green:#5cdda0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px Inter,system-ui,Arial,sans-serif}
+header{height:64px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:#0d1421;position:sticky;top:0;z-index:5}
+.brand{font-weight:800;letter-spacing:.4px}.brand span{color:var(--pink)}.status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}.dot{width:8px;height:8px;border-radius:50%;background:#68758a}
+main{max-width:1600px;margin:auto;padding:18px}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}.toolbar h1{font-size:20px;margin:0 0 4px}.sub{color:var(--muted);font-size:12px}.selector{display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);padding:6px;border-radius:12px}.selector span{font-size:12px;color:var(--muted);padding:0 7px}.selector button{width:34px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-weight:700;cursor:pointer}.selector button.active{background:#293750;color:white}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.graph-card{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}.graph-head{display:flex;align-items:center;justify-content:space-between;padding:13px 15px;border-bottom:1px solid var(--line)}.graph-title{font-weight:800;letter-spacing:.3px}.graph-state{font-size:11px;color:var(--muted)}.graph-state:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#64748b;margin-right:6px}.graph-body{padding:14px}.placeholder{height:120px;border:1px dashed #33445d;border-radius:10px;background:linear-gradient(135deg,#0d1727,#111a29);display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:12px;padding:15px}.placeholder strong{display:block;color:#dce8f8;font-size:13px;margin-bottom:5px}.mini-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px}.mini-stat{background:var(--panel2);padding:9px;border-radius:8px}.mini-stat small{display:block;color:var(--muted);font-size:10px}.mini-stat b{display:block;margin-top:4px;font-size:15px}.robot-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.robot{background:#1a2940;border:1px solid #2b405e;color:#c9d8ed;padding:6px 8px;border-radius:7px;font-size:10px}.robot.wait{color:#e9c77e}.footnote{color:var(--muted);font-size:11px;line-height:1.5;margin:16px 2px}.empty{display:none}
+@media(min-width:1100px){.grid[data-count="3"],.grid[data-count="5"]{grid-template-columns:repeat(3,minmax(0,1fr))}.grid[data-count="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}.grid[data-count="1"]{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){header{padding:0 13px}main{padding:12px}.grid{grid-template-columns:1fr!important}.toolbar h1{font-size:18px}.selector{width:100%;justify-content:space-between}.selector span{padding-left:3px}.placeholder{height:95px}}
+</style>
+</head>
+<body>
+<header><div class="brand">✦ CENTRAL <span>DE ANÁLISES</span></div><div class="status"><i class="dot"></i><span id="connection">Painel pronto · captura não conectada</span></div></header>
+<main>
+ <div class="toolbar">
+  <div><h1>Visão geral dos gráficos</h1><div class="sub">Escolha quantos painéis deseja acompanhar. Cada gráfico terá histórico e análises independentes.</div></div>
+  <div class="selector" role="group" aria-label="Quantidade de gráficos">
+   <span>GRÁFICOS</span>
+   <button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4" class="active">4</button><button data-n="5">5</button>
+  </div>
+ </div>
+ <section class="grid" id="graphs" data-count="4" aria-live="polite"></section>
+ <p class="footnote">Prévia estrutural da plataforma. Nesta primeira etapa, os painéis são apenas a interface: a conexão com a captura AppDabi, o banco de dados e os motores dos robôs será integrada depois, sem alterar o aplicativo Android que já funciona.</p>
+</main>
+<template id="graph-template">
+ <article class="graph-card">
+  <div class="graph-head"><div class="graph-title">GRÁFICO <span class="number"></span></div><div class="graph-state">Aguardando fonte</div></div>
+  <div class="graph-body">
+   <div class="placeholder"><div><strong>FONTE DE RESULTADOS</strong>Conexão independente será configurada nesta etapa.</div></div>
+   <div class="mini-stats">
+    <div class="mini-stat"><small>RODADAS</small><b>—</b></div>
+    <div class="mini-stat"><small>ÚLTIMO RESULTADO</small><b>—</b></div>
+    <div class="mini-stat"><small>MAIOR</small><b>—</b></div>
+   </div>
+   <div class="robot-row"><span class="robot wait">Robôs aguardando dados</span><span class="robot">Histórico próprio</span><span class="robot">Sinais próprios</span></div>
+  </div>
+ </article>
+</template>
+<script>
+(function(){
+ const grid=document.getElementById('graphs'),template=document.getElementById('graph-template'),buttons=[...document.querySelectorAll('.selector button')];
+ function choose(n){
+  grid.replaceChildren();grid.dataset.count=String(n);
+  for(let i=1;i<=n;i++){const node=template.content.cloneNode(true);node.querySelector('.number').textContent=String(i);grid.appendChild(node);}
+  buttons.forEach(b=>{const on=Number(b.dataset.n)===n;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
+ }
+ buttons.forEach(b=>b.addEventListener('click',()=>choose(Number(b.dataset.n))));
+ choose(4);
+})();
+</script>
+</body></html>
