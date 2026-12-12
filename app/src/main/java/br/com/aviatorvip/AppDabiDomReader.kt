@@ -5,18 +5,19 @@ import android.os.Looper
 import android.webkit.WebView
 import org.json.JSONArray
 import org.json.JSONTokener
+import java.util.Locale
 
 /**
- * Read-only AppDabi DOM proof of concept.
- * Reads rendered text only; no cookies, storage, credentials, private endpoints,
- * or outbound data. Cross-origin game frames remain inaccessible.
- * Candidates must not enter strategy engines before round/order validation.
+ * Read-only AppDabi DOM reader. Keeps equal multipliers when their displayed
+ * round clock differs. Does not read cookies/storage/credentials or call APIs.
  */
 class AppDabiDomReader(
     private val webView: WebView,
-    private val onCandidates: (List<Double>) -> Unit,
+    private val onCandidates: (List<Candidate>) -> Unit,
     private val onStatus: (String) -> Unit
 ) {
+    data class Candidate(val multiplier: Double, val clock: String?, val raw: String)
+
     private val handler = Handler(Looper.getMainLooper())
     private var active = false
     private var lastSnapshot = ""
@@ -32,33 +33,37 @@ class AppDabiDomReader(
             webView.evaluateJavascript(SCRIPT) { encoded ->
                 try {
                     val decoded = JSONTokener(encoded ?: "null").nextValue()
-                    // evaluateJavascript JSON-encodes the string returned by JSON.stringify(...).
-                    // Decode the outer string before parsing the payload object.
                     val payloadText = decoded as? String ?: decoded.toString()
                     val payload = org.json.JSONObject(payloadText)
                     val rows = payload.optJSONArray("values") ?: JSONArray()
                     val iframeCount = payload.optInt("iframeCount", 0)
-                    val values = LinkedHashSet<Double>()
+                    val candidates = ArrayList<Candidate>()
                     for (i in 0 until rows.length()) {
-                        val match = MULTIPLIER.find(rows.optString(i)) ?: continue
-                        val value = match.groupValues[1].replace(',', '.').toDoubleOrNull() ?: continue
-                        if (value >= 1.0 && value < 50000.0) values.add(value)
+                        val row = rows.optJSONObject(i) ?: continue
+                        val value = row.optDouble("multiplier", Double.NaN)
+                        if (!value.isFinite() || value < 1.0 || value >= 50000.0) continue
+                        val clock = row.optString("clock").takeIf {
+                            it.matches(Regex("""\d{2}:\d{2}:\d{2}"""))
+                        }
+                        candidates.add(Candidate(value, clock, row.optString("raw")))
                     }
-                    val snapshot = values.joinToString("|") { "%.2f".format(java.util.Locale.US, it) }
+                    val snapshot = candidates.joinToString("|") {
+                        String.format(Locale.US, "%.2f", it.multiplier) + "@" + (it.clock ?: "?")
+                    }
                     if (snapshot != lastSnapshot) {
                         lastSnapshot = snapshot
-                        onCandidates(values.toList())
+                        onCandidates(candidates)
                     }
                     onStatus(
-                        if (values.isEmpty() && iframeCount > 0)
-                            "Nenhum resultado no documento principal; há $iframeCount iframe(s). O jogo pode estar isolado nele."
-                        else if (values.isEmpty())
-                            "Nenhum multiplicador encontrado no texto visível desta página."
+                        if (candidates.isEmpty() && iframeCount > 0)
+                            "Nenhum resultado no documento principal; há $iframeCount iframe(s)."
+                        else if (candidates.isEmpty())
+                            "Nenhum multiplicador com horário encontrado no texto visível."
                         else
-                            "Encontrados ${values.size} candidatos no DOM; validação pendente."
+                            "${candidates.size} candidatos; ${candidates.count { it.clock != null }} com horário. Validação pendente."
                     )
                 } catch (_: Exception) {
-                    onStatus("Não foi possível interpretar o conteúdo DOM.")
+                    onStatus("Não foi possível interpretar os dados DOM.")
                 }
                 if (active) handler.postDelayed(this, INTERVAL_MS)
             }
@@ -78,53 +83,25 @@ class AppDabiDomReader(
 
     companion object {
         private const val INTERVAL_MS = 1500L
-        private val MULTIPLIER =
-            Regex("""(?<![\d.])(\d{1,5}(?:[.,]\d{1,2})?)\s*x""", RegexOption.IGNORE_CASE)
-
         private const val SCRIPT = """
             (function() {
-              const pattern = /(?:^|\s)(\d{1,5}(?:[.,]\d{1,2})?)\s*x\b/ig;
-              const found = [];
-              const seen = new Set();
-
-              function collect(text) {
-                if (!text) return;
-                const normalized = text.replace(/\s+/g, ' ').trim();
-                pattern.lastIndex = 0;
-                let match;
-                while ((match = pattern.exec(normalized)) !== null) {
-                  const value = match[1].replace(',', '.') + 'x';
-                  if (!seen.has(value)) {
-                    seen.add(value);
-                    found.push(value);
-                  }
-                  if (found.length >= 100) return;
-                }
+              const text = (document.body && document.body.innerText) ? document.body.innerText : '';
+              const pattern = /(\d{1,5}(?:[.,]\d{1,2})?)\s*x\s*(?:\n|\s)*(?:(\d{2}:\d{2}:\d{2}))?/ig;
+              const values = [];
+              const seenRoundKeys = new Set();
+              let match;
+              while ((match = pattern.exec(text)) !== null && values.length < 150) {
+                const multiplier = Number(match[1].replace(',', '.'));
+                if (!Number.isFinite(multiplier) || multiplier < 1 || multiplier >= 50000) continue;
+                const clock = match[2] || null;
+                const key = match[1].replace(',', '.') + '@' + (clock || 'NO_CLOCK');
+                if (seenRoundKeys.has(key)) continue;
+                seenRoundKeys.add(key);
+                values.push({multiplier: multiplier, clock: clock, raw: match[0].trim()});
               }
-
-              // Read visible text from the current document, not just guessed CSS classes.
-              try { collect(document.body ? document.body.innerText : ''); } catch (_) {}
-
-              // Also inspect likely history/result nodes in the current same-origin document.
-              const selectors = [
-                '.payout', '.payouts-item', '.bubble-multiplier',
-                '[class*=payout]', '[class*=PayoutHistory]',
-                '[class*=history]', '[class*=multiplier]'
-              ];
-              for (const selector of selectors) {
-                let nodes = [];
-                try { nodes = document.querySelectorAll(selector); } catch (_) {}
-                for (const node of nodes) {
-                  collect(node.innerText || node.textContent || '');
-                  if (found.length >= 100) break;
-                }
-                if (found.length >= 100) break;
-              }
-
-              // Report iframe presence for diagnosis; do not bypass cross-origin restrictions.
-              let frames = 0;
-              try { frames = document.querySelectorAll('iframe').length; } catch (_) {}
-              return JSON.stringify({values: found.slice(0, 100), iframeCount: frames});
+              let iframeCount = 0;
+              try { iframeCount = document.querySelectorAll('iframe').length; } catch (_) {}
+              return JSON.stringify({values: values, iframeCount: iframeCount});
             })();
         """
     }
