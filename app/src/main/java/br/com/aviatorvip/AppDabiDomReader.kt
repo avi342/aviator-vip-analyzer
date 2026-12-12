@@ -80,13 +80,13 @@ class AppDabiDomReader(
 
         private const val SCRIPT = """
             (function() {
-              const pattern = /(?:^|\\s)(\\d{1,5}(?:[.,]\\d{1,2})?)\\s*x\\b/ig;
+              const pattern = /(?:^|\s)(\d{1,5}(?:[.,]\d{1,2})?)\s*x\b/ig;
               const found = [];
               const seen = new Set();
 
               function collect(text) {
                 if (!text) return;
-                const normalized = text.replace(/\\s+/g, ' ').trim();
+                const normalized = text.replace(/\s+/g, ' ').trim();
                 pattern.lastIndex = 0;
                 let match;
                 while ((match = pattern.exec(normalized)) !== null) {
