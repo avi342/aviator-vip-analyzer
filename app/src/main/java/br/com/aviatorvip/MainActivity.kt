@@ -610,7 +610,8 @@ private fun registrarResultadoAppDabi(valor: Double, horario: String) {
     val prefs = getSharedPreferences("aviator", MODE_PRIVATE)
     val data = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(agora))
     val chaves = prefs.getStringSet("appdabi_round_keys", emptySet()).orEmpty().toMutableSet()
-    if (!chaves.add("$data|$horario")) return
+    val chaveRodada = "$data|$horario|${String.format(Locale.US, "%.2f", valor)}"
+    if (!chaves.add(chaveRodada)) return
     val partes = horario.split(":").mapNotNull { it.toIntOrNull() }
     if (partes.size != 3) return
     val cal = java.util.Calendar.getInstance().apply {
