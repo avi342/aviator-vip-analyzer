@@ -66,6 +66,17 @@ class AppDabiTestActivity : Activity() {
                         reader = AppDabiDomReader(
                             webView = this@AppDabiTestActivity.webView,
                             onCandidates = { values ->
+                                // O MainActivity mantém o receptor ativo enquanto esta tela está aberta.
+                                // Envia do mais antigo para o mais recente, pois o Analyzer insere no topo.
+                                values.asReversed().forEach { item ->
+                                    val clock = item.clock ?: return@forEach
+                                    sendBroadcast(
+                                        android.content.Intent("br.com.aviatorvip.ACTION_APPDABI_ROUND")
+                                            .setPackage(packageName)
+                                            .putExtra("appdabi_multiplier", item.multiplier)
+                                            .putExtra("appdabi_clock", clock)
+                                    )
+                                }
                                 runOnUiThread {
                                     val withClock = values.filter { it.clock != null }
                                     val lines = withClock.take(30).mapIndexed { index, item ->
@@ -78,11 +89,11 @@ class AppDabiTestActivity : Activity() {
                                         )
                                     }
                                     candidatesView.text = if (lines.isEmpty()) {
-                                        "Nenhum resultado com horário identificado.\n\nNão enviaremos dados aos robôs enquanto a leitura não for validada."
+                                        "Nenhum resultado com horário identificado.\\n\\nAguardando dados válidos."
                                     } else {
-                                        "RESULTADOS DETECTADOS (somente visualização)\n\n" +
-                                            lines.joinToString("\n") +
-                                            "\n\nTotal com horário: ${withClock.size}\nAinda não enviados aos robôs."
+                                        "RESULTADOS DETECTADOS\\n\\n" +
+                                            lines.joinToString("\\n") +
+                                            "\\n\\nTotal com horário: ${withClock.size}\\nEnviados ao Analyzer; duplicados são filtrados."
                                     }
                                 }
                             },
