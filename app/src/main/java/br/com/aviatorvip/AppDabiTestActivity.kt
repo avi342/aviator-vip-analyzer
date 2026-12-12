@@ -12,8 +12,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * Isolated manual test screen. Reads rendered DOM text only.
- * No OCR, API calls, credential access, or writes to strategy engines.
+ * Isolated manual test screen. Candidates are displayed for validation only;
+ * they are not sent to strategy engines or persisted as confirmed rounds.
  */
 class AppDabiTestActivity : Activity() {
     private lateinit var webView: WebView
@@ -51,24 +51,15 @@ class AppDabiTestActivity : Activity() {
                             webView = this@AppDabiTestActivity.webView,
                             onCandidates = { values ->
                                 runOnUiThread {
-                                    status.text = if (values.isEmpty()) {
-                                        "Nenhum multiplicador encontrado no DOM visível. Pode estar em iframe protegido."
-                                    } else {
-                                        "Teste DOM: ${values.size} candidatos: " +
-                                            values.take(8).joinToString(", ") { "${it}x" } +
-                                            ". Ainda não enviados aos robôs."
+                                    val preview = values.take(8).joinToString("  |  ") {
+                                        val time = it.clock ?: "--:--:--"
+                                        String.format(java.util.Locale.US, "%.2fx", it.multiplier) + " " + time
                                     }
+                                    status.text = "DOM: ${values.size} candidatos\n$preview\nAinda não enviados aos robôs."
                                 }
                             },
                             onStatus = { message ->
-                                runOnUiThread {
-                                    if (status.text.startsWith("Página") ||
-                                        status.text.startsWith("Teste") ||
-                                        status.text.startsWith("Nenhum") ||
-                                        status.text.startsWith("Abra")) {
-                                        status.text = message
-                                    }
-                                }
+                                runOnUiThread { status.text = message }
                             }
                         )
                         reader?.start()
