@@ -12,6 +12,10 @@
         android:supportsRtl="true">
 
         <activity
+            android:name=".MultiGraphCaptureActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".AppDabiTestActivity"
             android:exported="false" />
 
