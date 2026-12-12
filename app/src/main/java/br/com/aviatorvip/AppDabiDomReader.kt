@@ -45,7 +45,7 @@ class AppDabiDomReader(
                         onCandidates(values.toList())
                     }
                     onStatus(if (values.isEmpty()) "Nenhum multiplicador legível no DOM."
-                        else "Encontrados \${values.size} candidatos; validação pendente.")
+                        else "Encontrados ${values.size} candidatos; validação pendente.")
                 } catch (_: Exception) {
                     onStatus("Não foi possível interpretar o conteúdo DOM.")
                 }
