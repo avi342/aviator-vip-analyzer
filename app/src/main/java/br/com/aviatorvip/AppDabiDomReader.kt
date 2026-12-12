@@ -82,11 +82,13 @@ class AppDabiDomReader(
     }
 
     companion object {
-        private const val INTERVAL_MS = 1500L
+        private const val INTERVAL_MS = 700L
         private const val SCRIPT = """
             (function() {
               const text = (document.body && document.body.innerText) ? document.body.innerText : '';
-              const pattern = /(\d{1,5}(?:[.,]\d{1,2})?)\s*x\s*(?:\n|\s)*(?:(\d{2}:\d{2}:\d{2}))?/ig;
+              // Accept only a multiplier immediately followed by its displayed round clock.
+              // This excludes unrelated amounts and multiplier-like labels elsewhere on the page.
+              const pattern = /(?:^|\\n)\\s*(\\d{1,5}(?:[.,]\\d{1,2})?)\\s*x\\s*\\n\\s*(\\d{2}:\\d{2}:\\d{2})(?=\\s|$)/ig;
               const values = [];
               const seenRoundKeys = new Set();
               let match;
@@ -94,8 +96,8 @@ class AppDabiDomReader(
                 const multiplier = Number(match[1].replace(',', '.'));
                 if (!Number.isFinite(multiplier) || multiplier < 1 || multiplier >= 50000) continue;
                 const clock = match[2] || null;
-                const key = match[1].replace(',', '.') + '@' + (clock || 'NO_CLOCK');
-                if (seenRoundKeys.has(key)) continue;
+                const key = clock;
+                if (!clock || seenRoundKeys.has(key)) continue;
                 seenRoundKeys.add(key);
                 values.push({multiplier: multiplier, clock: clock, raw: match[0].trim()});
               }
