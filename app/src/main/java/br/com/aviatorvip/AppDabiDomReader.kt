@@ -32,7 +32,9 @@ class AppDabiDomReader(
             webView.evaluateJavascript(SCRIPT) { encoded ->
                 try {
                     val decoded = JSONTokener(encoded ?: "null").nextValue()
-                    val rows = JSONArray(decoded.toString())
+                    val payload = decoded as org.json.JSONObject
+                    val rows = payload.optJSONArray("values") ?: JSONArray()
+                    val iframeCount = payload.optInt("iframeCount", 0)
                     val values = LinkedHashSet<Double>()
                     for (i in 0 until rows.length()) {
                         val match = MULTIPLIER.find(rows.optString(i)) ?: continue
@@ -44,8 +46,14 @@ class AppDabiDomReader(
                         lastSnapshot = snapshot
                         onCandidates(values.toList())
                     }
-                    onStatus(if (values.isEmpty()) "Nenhum multiplicador legível no DOM."
-                        else "Encontrados ${values.size} candidatos; validação pendente.")
+                    onStatus(
+                        if (values.isEmpty() && iframeCount > 0)
+                            "Nenhum resultado no documento principal; há $iframeCount iframe(s). O jogo pode estar isolado nele."
+                        else if (values.isEmpty())
+                            "Nenhum multiplicador encontrado no texto visível desta página."
+                        else
+                            "Encontrados ${values.size} candidatos no DOM; validação pendente."
+                    )
                 } catch (_: Exception) {
                     onStatus("Não foi possível interpretar o conteúdo DOM.")
                 }
