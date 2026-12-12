@@ -72,7 +72,7 @@ class MultiGraphCaptureActivity : Activity() {
             val web = WebView(this).apply {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
-                loadsImagesAutomatically = true
+                settings.loadsImagesAutomatically = true
                 webChromeClient = WebChromeClient()
                 webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView?, url: String?) {
