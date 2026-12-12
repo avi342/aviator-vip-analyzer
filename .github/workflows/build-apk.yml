@@ -7,6 +7,7 @@ on:
       - main
       - airjet-padrao-cores-30-casas
       - robo4-soma-decimal
+      - integracao-appdabi-poc
 
 jobs:
   build:
