@@ -13,7 +13,7 @@ import java.util.Locale
  */
 class AppDabiDomReader(
     private val webView: WebView,
-    private val onCandidates: (List<Candidate>, Boolean) -> Unit,
+    private val onCandidates: (List<Candidate>, List<Candidate>, Boolean) -> Unit,
     private val onStatus: (String) -> Unit
 ) {
     data class Candidate(val multiplier: Double, val clock: String?, val raw: String)
@@ -65,8 +65,7 @@ class AppDabiDomReader(
                         }
                         val isBaseline = !baselineCaptured
                         baselineCaptured = true
-                        onCandidates(candidates, isBaseline)
-                        if (!isBaseline && fresh.isNotEmpty()) onCandidates(fresh, false)
+                        onCandidates(candidates, fresh, isBaseline)
                     }
                     onStatus(
                         if (candidates.isEmpty() && iframeCount > 0)
