@@ -16,9 +16,15 @@ import android.widget.TextView
  * they are not sent to strategy engines or persisted as confirmed rounds.
  */
 class AppDabiTestActivity : Activity() {
+    companion object {
+        const val ACTION_APPDABI_ROUND = "br.com.aviatorvip.ACTION_APPDABI_ROUND"
+        const val EXTRA_MULTIPLIER = "appdabi_multiplier"
+        const val EXTRA_CLOCK = "appdabi_clock"
+    }
     private lateinit var webView: WebView
     private lateinit var status: TextView
     private var reader: AppDabiDomReader? = null
+    private var baselineRoundKeys: Set<String>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,11 +57,30 @@ class AppDabiTestActivity : Activity() {
                             webView = this@AppDabiTestActivity.webView,
                             onCandidates = { values ->
                                 runOnUiThread {
-                                    val preview = values.take(8).joinToString("  |  ") {
-                                        val time = it.clock ?: "--:--:--"
-                                        String.format(java.util.Locale.US, "%.2fx", it.multiplier) + " " + time
+                                    val comHorario = values.filter { it.clock != null }
+                                    fun key(c: AppDabiDomReader.Candidate) =
+                                        "${c.clock}|${String.format(java.util.Locale.US, "%.2f", c.multiplier)}"
+                                    val atuais = comHorario.map(::key).toSet()
+                                    val anterior = baselineRoundKeys
+                                    if (anterior == null && atuais.isNotEmpty()) {
+                                        baselineRoundKeys = atuais
+                                        status.text = "Base inicial: ${comHorario.size} resultados. Aguardando próxima rodada."
+                                    } else if (anterior != null) {
+                                        val novos = comHorario.filter { key(it) !in anterior }
+                                        novos.asReversed().forEach { candidato ->
+                                            sendBroadcast(android.content.Intent(ACTION_APPDABI_ROUND).apply {
+                                                setPackage(packageName)
+                                                putExtra(EXTRA_MULTIPLIER, candidato.multiplier)
+                                                putExtra(EXTRA_CLOCK, candidato.clock)
+                                            })
+                                        }
+                                        baselineRoundKeys = atuais
+                                        status.text = if (novos.isEmpty()) {
+                                            "AppDabi ao vivo: aguardando nova rodada. Base: ${comHorario.size}."
+                                        } else {
+                                            "AppDabi: ${novos.size} nova(s) rodada(s) enviada(s) ao Analyzer."
+                                        }
                                     }
-                                    status.text = "DOM: ${values.size} candidatos\n$preview\nAinda não enviados aos robôs."
                                 }
                             },
                             onStatus = { message ->
