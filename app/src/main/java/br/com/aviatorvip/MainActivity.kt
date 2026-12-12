@@ -169,6 +169,20 @@ private var primeiraLeituraOCR = true
         controlesCaptura.addView(iniciar, LinearLayout.LayoutParams(0, alturaControle, 1f).apply { marginEnd = 2 })
         controlesCaptura.addView(parar, LinearLayout.LayoutParams(0, alturaControle, 0.8f).apply { marginStart = 2 })
         controlesCaptura.addView(appDabi, LinearLayout.LayoutParams(0, alturaControle, 0.8f).apply { marginStart = 2 })
+        val cincoGraficos = Button(this).apply {
+            text = "5 GRÁFICOS"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, MultiGraphCaptureActivity::class.java))
+            }
+            estilizarBotao(this, Color.rgb(20, 75, 85), Color.rgb(90, 220, 210))
+            textSize = 8f
+            minimumHeight = 0
+            minHeight = 0
+            minimumWidth = 0
+            setPadding(2, 0, 2, 0)
+            isAllCaps = false
+        }
+        controlesCaptura.addView(cincoGraficos, LinearLayout.LayoutParams(0, alturaControle, 0.9f).apply { marginStart = 2 })
         val resetar = Button(this).apply {
             text = "↻ RESET"
             setOnClickListener {
