@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - appdabi-primeiro-grafico-seguro
+      - plataforma-web-cinco-graficos
   workflow_dispatch:
 
 permissions:
