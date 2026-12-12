@@ -88,7 +88,7 @@ class AppDabiDomReader(
               const text = (document.body && document.body.innerText) ? document.body.innerText : '';
               // Accept only a multiplier immediately followed by its displayed round clock.
               // This excludes unrelated amounts and multiplier-like labels elsewhere on the page.
-              const pattern = /(?:^|\\n)\\s*(\\d{1,5}(?:[.,]\\d{1,2})?)\\s*x\\s*\\n\\s*(\\d{2}:\\d{2}:\\d{2})(?=\\s|$)/ig;
+              const pattern = /(?:^|\n)\s*(\d{1,5}(?:[.,]\d{1,2})?)\s*x\s*\n\s*(\d{2}:\d{2}:\d{2})(?=\s|$)/ig;
               const values = [];
               const seenRoundKeys = new Set();
               let match;
