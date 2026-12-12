@@ -96,9 +96,9 @@ private var primeiraLeituraOCR = true
 
     private val receptor = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == AppDabiTestActivity.ACTION_APPDABI_ROUND) {
-                val valor = intent.getDoubleExtra(AppDabiTestActivity.EXTRA_MULTIPLIER, Double.NaN)
-                val horario = intent.getStringExtra(AppDabiTestActivity.EXTRA_CLOCK).orEmpty()
+            if (intent?.action == "br.com.aviatorvip.ACTION_APPDABI_ROUND") {
+                val valor = intent.getDoubleExtra("appdabi_multiplier", Double.NaN)
+                val horario = intent.getStringExtra("appdabi_clock").orEmpty()
                 if (valor.isFinite() && horario.isNotBlank()) registrarResultadoAppDabi(valor, horario)
                 return
             }
@@ -584,7 +584,7 @@ private var primeiraLeituraOCR = true
     override fun onStart() {
         super.onStart()
         val filtro = IntentFilter(ScreenCaptureService.ACTION_TEXT).apply {
-            addAction(AppDabiTestActivity.ACTION_APPDABI_ROUND)
+            addAction("br.com.aviatorvip.ACTION_APPDABI_ROUND")
         }
 
         if (Build.VERSION.SDK_INT >= 33) {
