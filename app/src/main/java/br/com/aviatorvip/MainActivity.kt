@@ -149,8 +149,22 @@ private var primeiraLeituraOCR = true
             isAllCaps = false
         }
         val alturaControle = (23 * resources.displayMetrics.density).toInt()
+        val appDabi = Button(this).apply {
+            text = "APPDABI"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, AppDabiTestActivity::class.java))
+            }
+            estilizarBotao(this, Color.rgb(65, 35, 105), Color.rgb(185, 125, 255))
+            textSize = 8f
+            minimumHeight = 0
+            minHeight = 0
+            minimumWidth = 0
+            setPadding(2, 0, 2, 0)
+            isAllCaps = false
+        }
         controlesCaptura.addView(iniciar, LinearLayout.LayoutParams(0, alturaControle, 1f).apply { marginEnd = 2 })
         controlesCaptura.addView(parar, LinearLayout.LayoutParams(0, alturaControle, 0.8f).apply { marginStart = 2 })
+        controlesCaptura.addView(appDabi, LinearLayout.LayoutParams(0, alturaControle, 0.8f).apply { marginStart = 2 })
         val resetar = Button(this).apply {
             text = "↻ RESET"
             setOnClickListener {
