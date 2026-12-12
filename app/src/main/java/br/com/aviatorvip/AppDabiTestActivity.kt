@@ -9,77 +9,80 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import java.util.Locale
 
 /**
- * Isolated manual test screen. Candidates are displayed for validation only;
- * they are not sent to strategy engines or persisted as confirmed rounds.
+ * Read-only validation screen.
+ * Candidate values are shown for manual verification and are NOT sent to
+ * the Analyzer or strategy engines until the source is validated.
  */
 class AppDabiTestActivity : Activity() {
-    companion object {
-        const val ACTION_APPDABI_ROUND = "br.com.aviatorvip.ACTION_APPDABI_ROUND"
-        const val EXTRA_MULTIPLIER = "appdabi_multiplier"
-        const val EXTRA_CLOCK = "appdabi_clock"
-    }
     private lateinit var webView: WebView
     private lateinit var status: TextView
+    private lateinit var candidatesView: TextView
     private var reader: AppDabiDomReader? = null
-    private var baselineRoundKeys: Set<String>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(15, 12, 24))
         }
+
         root.addView(Button(this).apply {
             text = "VOLTAR AO ANALYZER"
             setOnClickListener { finish() }
         })
+
         status = TextView(this).apply {
             setTextColor(Color.WHITE)
-            text = "Abrindo AppDabi. Entre na sua conta e abra Horários."
+            text = "Abrindo AppDabi. Entre na sua conta e abra o gráfico de Horários."
             setPadding(12, 10, 12, 10)
             gravity = Gravity.CENTER_VERTICAL
         }
         root.addView(status)
 
+        candidatesView = TextView(this).apply {
+            setTextColor(Color.rgb(190, 220, 255))
+            textSize = 14f
+            setPadding(12, 8, 12, 8)
+            text = "Aguardando leitura dos resultados..."
+        }
+        val scroll = ScrollView(this).apply { addView(candidatesView) }
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.loadsImagesAutomatically = true
+            loadsImagesAutomatically = true
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
-                    status.text = "Página carregada. Faça login e abra Histórico/Horários."
+                    status.text = "Página carregada. Faça login e abra o gráfico que vamos validar."
                     if (reader == null) {
                         reader = AppDabiDomReader(
                             webView = this@AppDabiTestActivity.webView,
                             onCandidates = { values ->
                                 runOnUiThread {
-                                    val comHorario = values.filter { it.clock != null }
-                                    fun key(c: AppDabiDomReader.Candidate) =
-                                        "${c.clock}|${String.format(java.util.Locale.US, "%.2f", c.multiplier)}"
-                                    val atuais = comHorario.map(::key).toSet()
-                                    val anterior = baselineRoundKeys
-                                    if (anterior == null && atuais.isNotEmpty()) {
-                                        baselineRoundKeys = atuais
-                                        status.text = "Base inicial: ${comHorario.size} resultados. Aguardando próxima rodada."
-                                    } else if (anterior != null) {
-                                        val novos = comHorario.filter { key(it) !in anterior }
-                                        novos.asReversed().forEach { candidato ->
-                                            sendBroadcast(android.content.Intent(ACTION_APPDABI_ROUND).apply {
-                                                setPackage(packageName)
-                                                putExtra(EXTRA_MULTIPLIER, candidato.multiplier)
-                                                putExtra(EXTRA_CLOCK, candidato.clock)
-                                            })
-                                        }
-                                        baselineRoundKeys = atuais
-                                        status.text = if (novos.isEmpty()) {
-                                            "AppDabi ao vivo: aguardando nova rodada. Base: ${comHorario.size}."
-                                        } else {
-                                            "AppDabi: ${novos.size} nova(s) rodada(s) enviada(s) ao Analyzer."
-                                        }
+                                    val withClock = values.filter { it.clock != null }
+                                    val lines = withClock.take(30).mapIndexed { index, item ->
+                                        String.format(
+                                            Locale.US,
+                                            "%02d. %.2fx  •  %s",
+                                            index + 1,
+                                            item.multiplier,
+                                            item.clock
+                                        )
+                                    }
+                                    candidatesView.text = if (lines.isEmpty()) {
+                                        "Nenhum resultado com horário identificado.\n\nNão enviaremos dados aos robôs enquanto a leitura não for validada."
+                                    } else {
+                                        "RESULTADOS DETECTADOS (somente visualização)\n\n" +
+                                            lines.joinToString("\n") +
+                                            "\n\nTotal com horário: ${withClock.size}\nAinda não enviados aos robôs."
                                     }
                                 }
                             },
