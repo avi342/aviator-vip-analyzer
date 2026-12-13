@@ -118,7 +118,7 @@ class MultiGraphCaptureActivity : Activity() {
                             .filter { it.isNotBlank() }.distinct().take(2000).joinToString("|")
                         prefs.edit().putString(key, merged)
                             .putInt("graph_${slot}_count", merged.split("|").count { it.isNotBlank() }).apply()
-                        sendBroadcast(Intent("br.com.aviatorvip.ACTION_GRAPH_ROUND").apply {
+                        sendBroadcast(android.content.Intent("br.com.aviatorvip.ACTION_GRAPH_ROUND").apply {
                             setPackage(packageName)
                             putExtra("graph_slot", slot)
                         })
