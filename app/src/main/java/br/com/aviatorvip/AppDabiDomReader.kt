@@ -55,15 +55,25 @@ class AppDabiDomReader(
                     if (snapshot != lastSnapshot) {
                         lastSnapshot = snapshot
                         val fresh = ArrayList<Candidate>()
-                        candidates.forEach { item ->
-                            val key = String.format(Locale.US, "%.2f", item.multiplier) + "@" + (item.clock ?: "?")
-                            if (item.clock != null && knownRoundKeys.add(key) && baselineCaptured) fresh.add(item)
+                        if (!baselineCaptured) {
+                            // Seed every currently visible round so opening the page never
+                            // imports old rounds as if they had just happened.
+                            candidates.forEach { item ->
+                                if (item.clock != null) {
+                                    knownRoundKeys.add(String.format(Locale.US, "%.2f", item.multiplier) + "@" + item.clock)
+                                }
+                            }
+                            baselineCaptured = true
+                        } else {
+                            candidates.forEach { item ->
+                                val key = String.format(Locale.US, "%.2f", item.multiplier) + "@" + (item.clock ?: "?")
+                                if (item.clock != null && knownRoundKeys.add(key)) fresh.add(item)
+                            }
                         }
                         while (knownRoundKeys.size > 5000) {
                             val iterator = knownRoundKeys.iterator()
                             if (iterator.hasNext()) { iterator.next(); iterator.remove() } else break
                         }
-                        baselineCaptured = true
                         onCandidates(candidates, fresh)
                     }
                     onStatus(
@@ -71,10 +81,10 @@ class AppDabiDomReader(
                             "Nenhum resultado no documento principal; há $iframeCount iframe(s)."
                         else if (candidates.isEmpty())
                             "Nenhum multiplicador com horário encontrado no texto visível."
-                        else if (!baselineCaptured)
-                            "Capturando referência inicial; histórico não será enviado."
+                        else if (baselineCaptured)
+                            "${candidates.size} resultados visíveis; aguardando novas rodadas."
                         else
-                            "${candidates.size} candidatos visíveis; histórico inicial bloqueado."
+                            "Capturando referência inicial; histórico não será enviado."
                     )
                 } catch (_: Exception) {
                     onStatus("Não foi possível interpretar os dados DOM.")
