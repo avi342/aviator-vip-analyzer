@@ -407,6 +407,7 @@ private var primeiraLeituraOCR = true
             addView(tela)
         }
         setContentView(rolagemTela)
+        carregarHistoricoGrafico(graficoSelecionado)
         atualizarHistorico()
         atualizarContadorDezX()
         atualizarGrade()
