@@ -3,6 +3,8 @@ package br.com.aviatorvip
 import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -25,6 +27,15 @@ class MultiGraphCaptureActivity : Activity() {
     private lateinit var graphContainer: FrameLayout
     private lateinit var analysisPanel: TextView
     private var selectedGraphIndex = 0
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private val refreshAnalysis = object : Runnable {
+        override fun run() {
+            if (!isFinishing && !isDestroyed) {
+                updateAnalysis(selectedGraphIndex)
+                uiHandler.postDelayed(this, 1000L)
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -144,6 +155,7 @@ class MultiGraphCaptureActivity : Activity() {
         })
         setContentView(root)
         selectGraph(0)
+        uiHandler.post(refreshAnalysis)
     }
 
     private fun selectGraph(index: Int) {
@@ -197,6 +209,7 @@ class MultiGraphCaptureActivity : Activity() {
     override fun onPause() { super.onPause() }
 
     override fun onDestroy() {
+        uiHandler.removeCallbacks(refreshAnalysis)
         readers.forEach { it.stop() }
         readers.clear()
         webViews.forEach { it.stopLoading(); it.destroy() }
