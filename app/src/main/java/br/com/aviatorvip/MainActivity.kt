@@ -603,6 +603,7 @@ private var primeiraLeituraOCR = true
         } else {
             registerReceiver(receptor, filtro)
         }
+        carregarHistoricoGrafico(graficoSelecionado)
     }
     override fun onDestroy() {
         atualizadorMinutos.removeCallbacks(atualizarMinutosRunnable)
