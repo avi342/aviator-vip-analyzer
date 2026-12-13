@@ -182,9 +182,9 @@ class MultiGraphCaptureActivity : Activity() {
         fun pct(n: Int) = if (total == 0) 0 else n * 100 / total
         val r4 = Robo4Soma.formatar(Robo4Soma.analisar(values, times, hours))
         val r5 = Robo5Soma.formatar(Robo5Soma.analisar(values, times, hours))
-        analysisPanel.text = "ANÁLISES • ${graphNames[index]}\\n" +
-            "RODADAS: $total  |  <2x: ${pct(values.count { it < 2.0 })}%  |  2x+: ${pct(values.count { it >= 2.0 })}%  |  10x+: ${pct(values.count { it >= 10.0 })}%\\n\\n" +
-            "$r4\\n\\n$r5\\n\\n" +
+        analysisPanel.text = "ANÁLISES • ${graphNames[index]}\n" +
+            "RODADAS: $total  |  <2x: ${pct(values.count { it < 2.0 })}%  |  2x+: ${pct(values.count { it >= 2.0 })}%  |  10x+: ${pct(values.count { it >= 10.0 })}%\n\n" +
+            "$r4\n\n$r5\n\n" +
             "ROBÔS 1–3: ainda não integrados a este painel."
     }
 
