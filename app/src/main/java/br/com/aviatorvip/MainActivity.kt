@@ -605,12 +605,16 @@ private var primeiraLeituraOCR = true
         }
         carregarHistoricoGrafico(graficoSelecionado)
     }
-    override fun onDestroy() {
-        atualizadorMinutos.removeCallbacks(atualizarMinutosRunnable)
+    override fun onStop() {
         try {
             unregisterReceiver(receptor)
         } catch (_: Exception) {
         }
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        atualizadorMinutos.removeCallbacks(atualizarMinutosRunnable)
         super.onDestroy()
     }
     
