@@ -26,18 +26,7 @@ class MultiGraphCaptureActivity : Activity() {
     private val tabs = mutableListOf<TextView>()
     private val graphNames = listOf("Aviator", "Premium", "VIP", "VIP 2", "Excel")
     private lateinit var graphContainer: FrameLayout
-    private lateinit var analysisPanel: TextView
     private var selectedGraphIndex = 0
-    private val uiHandler = Handler(Looper.getMainLooper())
-    private val refreshAnalysis = object : Runnable {
-        override fun run() {
-            if (!isFinishing && !isDestroyed) {
-                updateAnalysis(selectedGraphIndex)
-                uiHandler.postDelayed(this, 1000L)
-            }
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CookieManager.getInstance().setAcceptCookie(true)
@@ -73,15 +62,6 @@ class MultiGraphCaptureActivity : Activity() {
         tabScroll.addView(tabRow)
         root.addView(tabScroll)
 
-        analysisPanel = TextView(this).apply {
-            textSize = 11f
-            setTextColor(Color.WHITE)
-            setPadding(8, 8, 8, 8)
-            setBackgroundColor(Color.rgb(18, 23, 39))
-        }
-        root.addView(analysisPanel, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
         graphContainer = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         graphNames.forEachIndexed { index, name ->
             val slot = index + 1
@@ -160,49 +140,16 @@ class MultiGraphCaptureActivity : Activity() {
         })
         setContentView(root)
         selectGraph(0)
-        uiHandler.post(refreshAnalysis)
     }
 
     private fun selectGraph(index: Int) {
         selectedGraphIndex = index
-        updateAnalysis(index)
         webViews.forEachIndexed { i, web ->
             (web.tag as? View)?.visibility = if (i == index) View.VISIBLE else View.INVISIBLE
         }
         tabs.forEachIndexed { i, tab ->
             tab.setBackgroundColor(if (i == index) Color.rgb(0, 115, 170) else Color.rgb(35, 40, 52))
         }
-    }
-
-    private fun updateAnalysis(index: Int) {
-        val prefs = getSharedPreferences("multi_graph_capture", MODE_PRIVATE)
-        val raw = prefs.getString("graph_${index + 1}_rounds", "").orEmpty()
-        val rows = raw.split("|").mapNotNull { item ->
-            val p = item.split("@", limit = 2)
-            val v = p.getOrNull(0)?.toDoubleOrNull() ?: return@mapNotNull null
-            v to p.getOrNull(1).orEmpty()
-        }
-        val values = rows.map { it.first }
-        val hours = rows.map { it.second }
-        val times = hours.map { clock ->
-            try {
-                val p = clock.split(":").map { it.toInt() }
-                java.util.Calendar.getInstance().apply {
-                    set(java.util.Calendar.HOUR_OF_DAY, p[0])
-                    set(java.util.Calendar.MINUTE, p[1])
-                    set(java.util.Calendar.SECOND, p[2])
-                    set(java.util.Calendar.MILLISECOND, 0)
-                }.timeInMillis
-            } catch (_: Exception) { 0L }
-        }
-        val total = values.size
-        fun pct(n: Int) = if (total == 0) 0 else n * 100 / total
-        val r4 = Robo4Soma.formatar(Robo4Soma.analisar(values, times, hours))
-        val r5 = Robo5Soma.formatar(Robo5Soma.analisar(values, times, hours))
-        analysisPanel.text = "ANÁLISES • ${graphNames[index]}\n" +
-            "RODADAS: $total  |  <2x: ${pct(values.count { it < 2.0 })}%  |  2x+: ${pct(values.count { it >= 2.0 })}%  |  10x+: ${pct(values.count { it >= 10.0 })}%\n\n" +
-            "$r4\n\n$r5\n\n" +
-            "ROBÔS 1–3: ainda não integrados a este painel."
     }
 
     override fun onResume() {
@@ -214,7 +161,6 @@ class MultiGraphCaptureActivity : Activity() {
     override fun onPause() { super.onPause() }
 
     override fun onDestroy() {
-        uiHandler.removeCallbacks(refreshAnalysis)
         readers.forEach { it.stop() }
         readers.clear()
         webViews.forEach { it.stopLoading(); it.destroy() }
