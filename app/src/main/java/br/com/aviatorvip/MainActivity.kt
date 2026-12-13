@@ -51,8 +51,6 @@ private lateinit var historico: LinearLayout
     private lateinit var painelFaixas: LinearLayout
     private lateinit var quadroRadarQuebras: LinearLayout
     private lateinit var painelRobo: TextView
-    private lateinit var painelRobo4: TextView
-    private lateinit var painelRobo5: TextView
     private lateinit var painelQualidade: TextView
     private lateinit var painelGatilhoCores: TextView
     private lateinit var painelGatilhoQuebras: TextView
@@ -69,8 +67,6 @@ private lateinit var historico: LinearLayout
             atualizarContadorDezX()
             atualizarBibliotecaPadroes()
             atualizarRobo()
-            atualizarRobo4()
-            atualizarRobo5()
             atualizarPainelQualidade()
             atualizadorMinutos.postDelayed(this, 1000L)
         }
@@ -360,26 +356,6 @@ private var primeiraLeituraOCR = true
             background = cartao(Color.BLACK)
         }
         tela.addView(painelRobo, margem())
-        painelRobo4 = TextView(this).apply {
-            text = "ROBÔ 4 • SOMA 6x+\nHORÁRIO PROJETADO: aguardando próximo 6x+..."
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            setPadding(9, 8, 9, 8)
-            typeface = Typeface.DEFAULT
-            setLineSpacing(2f, 1.05f)
-            background = cartao(Color.rgb(12, 18, 28))
-        }
-        tela.addView(painelRobo4, margem())
-        painelRobo5 = TextView(this).apply {
-            text = "ROBÔ 5 • SOMA 4x+\nHORÁRIO PROJETADO: aguardando próximo 4x+..."
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            setPadding(9, 8, 9, 8)
-            typeface = Typeface.DEFAULT
-            setLineSpacing(2f, 1.05f)
-            background = cartao(Color.rgb(12, 18, 28))
-        }
-        tela.addView(painelRobo5, margem())
         painelQualidade = TextView(this).apply {
             text = "QUALIDADE 20–40 MIN  •  AGUARDANDO\\n<2x --%  |  2x+ --%  |  10x+ --%"
             textSize = 9f
@@ -420,8 +396,6 @@ private var primeiraLeituraOCR = true
         atualizarReacoes()
         atualizarPadraoCores30()
         atualizarRobo()
-        atualizarRobo4()
-        atualizarRobo5()
         atualizadorMinutos.post(atualizarMinutosRunnable)
 
     }
@@ -652,7 +626,6 @@ private fun registrarResultadoAppDabi(valor: Double, horario: String) {
     horarios.add(0, horario)
     marcasTempo.add(0, instanteAjustado)
     registrarReacao(valor)
-    atualizarMonitoramentoVip(valor)
     salvar()
 
     // Mantém o conjunto limitado para não crescer indefinidamente.
@@ -673,8 +646,6 @@ private fun registrarResultadoAppDabi(valor: Double, horario: String) {
     atualizarReacoes()
     atualizarPadraoCores30()
     atualizarRobo()
-    atualizarRobo4()
-    atualizarRobo5()
     atualizarPainelQualidade()
     status.text = "AppDabi: resultado recebido $valor x • $horario"
 }
@@ -745,7 +716,6 @@ private fun registrarResultadoAppDabi(valor: Double, horario: String) {
         resultados.add(0, valor)
         horarios.add(0, horarioAtual())
         marcasTempo.add(0, System.currentTimeMillis())
-        atualizarMonitoramentoVip(valor)
         salvar()
         atualizarRadarQuebras()
         atualizarHistorico()
@@ -813,53 +783,6 @@ private fun registrarResultadoAppDabi(valor: Double, horario: String) {
         painelQualidade.text = destaque
     }
 
-    private fun atualizarRobo4() {
-        if (!::painelRobo4.isInitialized) return
-        val relatorio = Robo4Soma.analisar(resultados, marcasTempo, horarios)
-        val texto = Robo4Soma.formatar(relatorio)
-        val destaque = SpannableString(texto)
-        val linhas = texto.split("\n")
-        var inicio = 0
-        linhas.forEach { linha ->
-            if (linha.isNotEmpty()) {
-                val cor = when {
-                    linha.startsWith("ROBÔ 4") -> Color.rgb(255, 190, 90)
-                    linha.startsWith("SOMA ACUMULADA") -> Color.rgb(255, 115, 190)
-                    else -> Color.WHITE
-                }
-                destaque.setSpan(ForegroundColorSpan(cor), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                if (linha.startsWith("ROBÔ 4") || linha.startsWith("SOMA ACUMULADA")) {
-                    destaque.setSpan(StyleSpan(Typeface.BOLD), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                }
-            }
-            inicio += linha.length + 1
-        }
-        painelRobo4.text = destaque
-    }
-
-    private fun atualizarRobo5() {
-        if (!::painelRobo5.isInitialized) return
-        val relatorio = Robo5Soma.analisar(resultados, marcasTempo, horarios)
-        val texto = Robo5Soma.formatar(relatorio)
-        val destaque = SpannableString(texto)
-        val linhas = texto.split("\n")
-        var inicio = 0
-        linhas.forEach { linha ->
-            if (linha.isNotEmpty()) {
-                val cor = when {
-                    linha.startsWith("ROBÔ 5") -> Color.rgb(255, 190, 90)
-                    linha.startsWith("SOMA ACUMULADA") -> Color.rgb(255, 115, 190)
-                    else -> Color.WHITE
-                }
-                destaque.setSpan(ForegroundColorSpan(cor), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                if (linha.startsWith("ROBÔ 5") || linha.startsWith("SOMA ACUMULADA")) {
-                    destaque.setSpan(StyleSpan(Typeface.BOLD), inicio, inicio + linha.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                }
-            }
-            inicio += linha.length + 1
-        }
-        painelRobo5.text = destaque
-    }
     private fun contarRosasDesdeUltimo40x(): Int {
         // Conta os resultados rosas nas últimas 300 rodadas.
         // Resultados azuis, roxos e 40x+ no meio não zeram a contagem.
@@ -1735,70 +1658,6 @@ private fun atualizarPainelEstrategia() {
     }
 
     // Quatro detectores VIP mantidos; A4 (Quebra) e A5 (Rosa Quebra) foram removidos.
-    private fun atualizarMonitoramentoVip(valor: Double) {
-        val prefs = getSharedPreferences("aviator", MODE_PRIVATE)
-        val serie = resultados.asReversed()
-        val indiceAtual = serie.size - 1
-        val categorias = serie.map { categoriaValidador(it) }
-        val editor = prefs.edit()
-
-        // A4 e A5 não geram mais sinais nem continuam avaliações antigas.
-        for (i in listOf(3, 4)) {
-            editor.putBoolean("vip_" + i + "_ativo", false)
-                .putInt("vip_" + i + "_restantes", 0)
-                .putString("vip_" + i + "_resultado", "REMOVIDA")
-        }
-
-        for (i in listOf(0, 1, 2, 5)) {
-            if (prefs.getBoolean("vip_" + i + "_ativo", false)) {
-                val restante = (prefs.getInt("vip_" + i + "_restantes", 3) - 1).coerceAtLeast(0)
-                if (valor >= 3.0) {
-                    editor.putBoolean("vip_" + i + "_ativo", false)
-                        .putInt("vip_" + i + "_restantes", 0)
-                        .putString("vip_" + i + "_resultado", "SIM")
-                } else if (restante == 0) {
-                    editor.putBoolean("vip_" + i + "_ativo", false)
-                        .putInt("vip_" + i + "_restantes", 0)
-                        .putString("vip_" + i + "_resultado", "NÃO")
-                } else {
-                    editor.putInt("vip_" + i + "_restantes", restante)
-                }
-            }
-        }
-        editor.apply()
-        if (serie.size < 2) return
-
-        val rosaIndices = serie.indices.filter { serie[it] >= 10.0 }
-        val ultimaRosa = rosaIndices.lastOrNull()
-        val casaPos = if (ultimaRosa != null) indiceAtual - ultimaRosa else -1
-        val alternancia = categorias.size >= 4 && categorias.takeLast(4).let {
-            it[0] == it[2] && it[1] == it[3] && it[0] != it[1]
-        }
-        val rebote = serie.size >= 3 && serie.takeLast(3).all { it < 2.0 }
-        val espelho = casaPos in listOf(2, 3, 4, 5, 9, 13) && serie.last() < 2.0
-        val repeticao = casaPos in listOf(2, 3, 4, 5, 9, 13) && rosaIndices.dropLast(1).any { antigo ->
-            val distancia = indiceAtual - antigo
-            distancia in listOf(2, 3, 4, 5, 9, 13)
-        }
-
-        // IDs originais preservados para não alterar A6 (Repetição) nem os dados salvos.
-        val gatilhos = listOf(0 to rebote, 1 to espelho, 2 to alternancia, 5 to repeticao)
-        gatilhos.forEach { (i, disparou) ->
-            val chave = "vip_" + i + "_"
-            if (disparou &&
-                !prefs.getBoolean(chave + "ativo", false) &&
-                prefs.getInt(chave + "ultimo_gatilho", -1) != indiceAtual
-            ) {
-                prefs.edit()
-                    .putBoolean(chave + "ativo", true)
-                    .putInt(chave + "restantes", 3)
-                    .putString(chave + "resultado", "AVALIANDO")
-                    .putInt(chave + "ultimo_gatilho", indiceAtual)
-                    .apply()
-            }
-        }
-    }
-
     private fun atualizarBibliotecaPadroes() {
         if (!::quadroPadroes.isInitialized || !::quadroDezX.isInitialized) return
         val posicoesAntesDaAtualizacao = mutableMapOf<String, Int>().apply { putAll(posicoesRolagemFaixas) }
