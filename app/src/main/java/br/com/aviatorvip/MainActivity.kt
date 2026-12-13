@@ -101,6 +101,11 @@ private var primeiraLeituraOCR = true
                 if (valor.isFinite() && horario.isNotBlank()) registrarResultadoAppDabi(valor, horario)
                 return
             }
+            if (intent?.action == "br.com.aviatorvip.ACTION_GRAPH_ROUND") {
+                val indice = intent.getIntExtra("graph_slot", -1)
+                if (indice == graficoSelecionado) carregarHistoricoGrafico(indice)
+                return
+            }
             val texto = intent?.getStringExtra(ScreenCaptureService.EXTRA_TEXT).orEmpty()
             processarOCR(texto)
         }
@@ -230,6 +235,19 @@ private var primeiraLeituraOCR = true
         }
         controlesCaptura.addView(resetar, LinearLayout.LayoutParams(0, alturaControle, 0.8f).apply { marginStart = 2 })
         tela.addView(controlesCaptura, LinearLayout.LayoutParams(-1, alturaControle).apply { bottomMargin = 2 })
+        val selecaoGraficos = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        for (indice in 1..5) {
+            val botao = Button(this).apply {
+                text = indice.toString(); textSize = 10f; isAllCaps = false
+                minimumHeight = (25 * resources.displayMetrics.density).toInt(); minHeight = minimumHeight
+                minimumWidth = 0; setPadding(0, 0, 0, 0)
+                setOnClickListener { selecionarGrafico(indice) }
+            }
+            botoesGraficos.add(botao)
+            selecaoGraficos.addView(botao, LinearLayout.LayoutParams(0, (25 * resources.displayMetrics.density).toInt(), 1f).apply { setMargins(2, 0, 2, 2) })
+        }
+        tela.addView(selecaoGraficos)
+        atualizarBotoesGraficos()
 
         val linhaStatus = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         status = TextView(this).apply {
@@ -576,6 +594,7 @@ private var primeiraLeituraOCR = true
         super.onStart()
         val filtro = IntentFilter(ScreenCaptureService.ACTION_TEXT).apply {
             addAction("br.com.aviatorvip.ACTION_APPDABI_ROUND")
+            addAction("br.com.aviatorvip.ACTION_GRAPH_ROUND")
         }
 
         if (Build.VERSION.SDK_INT >= 33) {
@@ -594,6 +613,50 @@ private var primeiraLeituraOCR = true
     }
     
   
+    private fun atualizarBotoesGraficos() {
+        botoesGraficos.forEachIndexed { index, botao ->
+            val ativo = index + 1 == graficoSelecionado
+            estilizarBotao(botao, if (ativo) Color.rgb(15, 105, 125) else Color.rgb(28, 34, 48), if (ativo) Color.rgb(90, 225, 245) else Color.LTGRAY)
+        }
+    }
+
+    private fun selecionarGrafico(indice: Int) {
+        if (indice !in 1..5) return
+        graficoSelecionado = indice
+        atualizarBotoesGraficos()
+        carregarHistoricoGrafico(indice)
+        status.text = "Gráfico " + indice + " • " + nomesGraficos[indice - 1] + " selecionado"
+    }
+
+    private fun carregarHistoricoGrafico(indice: Int) {
+        if (indice !in 1..5) return
+        val raw = getSharedPreferences("multi_graph_capture", MODE_PRIVATE).getString("graph_" + indice + "_rounds", "").orEmpty()
+        val linhas = raw.split("|").mapNotNull { item ->
+            val p = item.split("@", limit = 2)
+            val v = p.getOrNull(0)?.replace(",", ".")?.toDoubleOrNull() ?: return@mapNotNull null
+            val h = p.getOrNull(1).orEmpty()
+            if (!v.isFinite() || v < 1.0 || !h.matches(Regex("""\d{2}:\d{2}:\d{2}"""))) return@mapNotNull null
+            v to h
+        }
+        resultados.clear(); horarios.clear(); marcasTempo.clear()
+        val agora = System.currentTimeMillis()
+        linhas.forEach { (v, h) ->
+            val p = h.split(":").mapNotNull { it.toIntOrNull() }
+            if (p.size != 3) return@forEach
+            val t = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, p[0]); set(java.util.Calendar.MINUTE, p[1]); set(java.util.Calendar.SECOND, p[2]); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
+            var ajustado = t
+            if (ajustado > agora + 43200000L) ajustado -= 86400000L
+            if (ajustado < agora - 43200000L) ajustado += 86400000L
+            resultados.add(v); horarios.add(h); marcasTempo.add(ajustado)
+        }
+        jogoAtivo = nomesGraficos[indice - 1]
+        inicioGraficoTempoReal = marcasTempo.minOrNull() ?: agora
+        inicioAnaliseSessao = inicioGraficoTempoReal
+        atualizarHistorico(); atualizarContadorDezX(); atualizarGrade(); avaliarEstrategia()
+        atualizarBibliotecaPadroes(); atualizarRadarQuebras(); atualizarFrequencia(); atualizarReacoes()
+        atualizarPadraoCores30(); atualizarRobo(); atualizarPainelQualidade()
+    }
+
 private fun registrarResultadoAppDabi(valor: Double, horario: String) {
     if (!valor.isFinite() || valor < 1.0 || valor >= 50000.0) return
     if (!horario.matches(Regex("""\d{2}:\d{2}:\d{2}"""))) return
