@@ -80,6 +80,9 @@ private lateinit var historico: LinearLayout
     private var filtroRapido = "Todos"
     
     private var jogoAtivo = "AirJet"
+    private var graficoSelecionado = 1
+    private val nomesGraficos = listOf("Aviator", "Premium", "VIP", "VIP 2", "Excel")
+    private val botoesGraficos = mutableListOf<Button>()
     private val resultados = mutableListOf<Double>()
     private val horarios = mutableListOf<String>()
     private val marcasTempo = mutableListOf<Long>()
