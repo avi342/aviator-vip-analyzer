@@ -103,6 +103,8 @@ namespace Robo1Capture
         }
 
 
+        private void CaptureBoth()
+        {
             try
             {
                 for (int i = 0; i < 2; i++)
@@ -112,12 +114,13 @@ namespace Robo1Capture
                     {
                         g.CopyFromScreen(regions[i].Location, Point.Empty, regions[i].Size, CopyPixelOperation.SourceCopy);
                         bmp.Save(Path.Combine(outputDir, "grafico" + (i + 1) + "_atual.png"), ImageFormat.Png);
-                        using (Bitmap prepared = PrepareForOcr(bmp)) prepared.Save(Path.Combine(outputDir, "grafico" + (i + 1) + "_ocr.png"), ImageFormat.Png);
+                        using (Bitmap prepared = PrepareForOcr(bmp))
+                            prepared.Save(Path.Combine(outputDir, "grafico" + (i + 1) + "_ocr.png"), ImageFormat.Png);
                     }
                 }
-                
-                
-                
+                List<string> a = ReadMultipliers(Path.Combine(outputDir, "grafico1_ocr.png"));
+                List<string> b = ReadMultipliers(Path.Combine(outputDir, "grafico2_ocr.png"));
+                SetStatus("Captura ativa · G1: " + ProcessSequence(0, a) + " · G2: " + ProcessSequence(1, b) + " · " + DateTime.Now.ToString("HH:mm:ss"));
             }
             catch (Exception ex)
             {
