@@ -188,7 +188,7 @@ namespace Robo1Capture
         public static string ParseMultiplier(string raw)
         {
             if (String.IsNullOrEmpty(raw)) return null;
-            Match m = Regex.Match(raw.Replace(',', '.'), @"(?<![0-9])([0-9]{1,4}(?:\\.[0-9]{1,2})?)[ ]*[xX]?");
+            Match m = Regex.Match(raw.Replace(',', '.'), @"(?<![0-9])([0-9]{1,4}(?:\.[0-9]{1,2})?)[ ]*[xX]?");
             if (!m.Success) return null;
             decimal value;
             if (!Decimal.TryParse(m.Groups[1].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value)) return null;
