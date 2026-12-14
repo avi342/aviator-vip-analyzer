@@ -3,6 +3,9 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Windows.Forms;
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Robo1Capture
 {
@@ -25,6 +28,9 @@ namespace Robo1Capture
         private Timer timer;
         private string outputDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "capturas");
         private Label status;
+        private string ocrDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ocr");
+        private string[] lastRead = new string[2];
+        private int[] stableCount = new int[2];
 
         public MainForm()
         {
@@ -106,13 +112,64 @@ namespace Robo1Capture
                         bmp.Save(Path.Combine(outputDir, "grafico" + (i + 1) + "_atual.png"), ImageFormat.Png);
                     }
                 }
-                SetStatus("Captura OK · " + DateTime.Now.ToString("HH:mm:ss") + " · dois gráficos salvos.");
+                string a = ReadMultiplier(Path.Combine(outputDir, "grafico1_atual.png"));
+                string b = ReadMultiplier(Path.Combine(outputDir, "grafico2_atual.png"));
+                SetStatus("Captura OK · G1: " + ShowRead(0, a) + " · G2: " + ShowRead(1, b) + " · " + DateTime.Now.ToString("HH:mm:ss"));
             }
             catch (Exception ex)
             {
                 timer.Stop();
                 SetStatus("Falha na captura: " + ex.Message);
             }
+        }
+
+        private string ShowRead(int index, string value)
+        {
+            if (String.IsNullOrEmpty(value)) { lastRead[index] = null; stableCount[index] = 0; return "lendo..."; }
+            if (value == lastRead[index]) stableCount[index]++; else { lastRead[index] = value; stableCount[index] = 1; }
+            if (stableCount[index] < 2) return value + " (confirmando)";
+            string csv = Path.Combine(outputDir, "grafico" + (index + 1) + "_historico.csv");
+            if (!File.Exists(csv)) File.AppendAllText(csv, "data_hora,multiplicador" + Environment.NewLine);
+            string line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "," + value + Environment.NewLine;
+            File.AppendAllText(csv, line);
+            stableCount[index] = 0;
+            return value + "x salvo";
+        }
+
+        private string ReadMultiplier(string imagePath)
+        {
+            string exe = Path.Combine(ocrDir, "tesseract.exe");
+            if (!File.Exists(exe)) return null;
+            try
+            {
+                ProcessStartInfo info = new ProcessStartInfo();
+                info.FileName = exe;
+                info.Arguments = "\"" + imagePath + "\" stdout --psm 7 -c tessedit_char_whitelist=0123456789.,xX";
+                info.WorkingDirectory = ocrDir;
+                info.UseShellExecute = false;
+                info.CreateNoWindow = true;
+                info.RedirectStandardOutput = true;
+                info.RedirectStandardError = true;
+                using (Process p = Process.Start(info))
+                {
+                    string output = p.StandardOutput.ReadToEnd();
+                    p.WaitForExit(2500);
+                    if (!p.HasExited) { p.Kill(); return null; }
+                    return ParseMultiplier(output);
+                }
+            }
+            catch { return null; }
+        }
+
+        public static string ParseMultiplier(string raw)
+        {
+            if (String.IsNullOrEmpty(raw)) return null;
+            Match m = Regex.Match(raw.Replace(',', '.'), @"(?<![0-9])([0-9]{1,4}(?:\\.[0-9]{1,2})?)[ ]*[xX]?");
+            if (!m.Success) return null;
+            decimal value;
+            if (!Decimal.TryParse(m.Groups[1].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value)) return null;
+            if (value < 1.0m || value > 10000m) return null;
+            return value.ToString("0.00", CultureInfo.InvariantCulture);
         }
 
         private void SetStatus(string value) { status.Text = value; }
