@@ -34,10 +34,6 @@ namespace Robo1Capture
         private string[] pendingValue = new string[2];
         private int[] pendingCount = new int[2];
         private int[] emptyReadCount = new int[2];
-        private bool[] calibrated = new bool[2];
-        private bool[] trusted = new bool[2];
-        private double[][] referenceMetrics = new double[2][];
-        private int[] suspiciousCount = new int[2];
 
         public MainForm()
         {
@@ -70,10 +66,6 @@ namespace Robo1Capture
             stop.Left = 150; stop.Top = 120; stop.Width = 90; stop.Height = 32;
             stop.Click += delegate { if (timer != null) timer.Stop(); SetStatus("Captura pausada."); };
             Controls.Add(stop);
-            Button recalibrate = new Button();
-            recalibrate.Text = "Recalibrar gráficos"; recalibrate.Left = 250; recalibrate.Top = 120; recalibrate.Width = 155; recalibrate.Height = 32;
-            recalibrate.Click += delegate { for (int j = 0; j < 2; j++) { calibrated[j] = false; trusted[j] = false; referenceMetrics[j] = null; suspiciousCount[j] = 0; pendingValue[j] = null; pendingCount[j] = 0; } SetStatus("Recalibrando. Mantenha zoom e posição corretos."); };
-            Controls.Add(recalibrate);
             status = new Label();
             status.Left = 15; status.Top = 165; status.Width = 390; status.Height = 35;
             status.Text = "Selecione uma área em cada gráfico. As janelas dos jogos devem ficar visíveis.";
@@ -106,40 +98,11 @@ namespace Robo1Capture
                 return;
             }
             Directory.CreateDirectory(outputDir);
-            for (int i = 0; i < 2; i++) { calibrated[i] = false; trusted[i] = false; suspiciousCount[i] = 0; pendingValue[i] = null; pendingCount[i] = 0; }
             timer.Start();
             SetStatus("Capturando os dois gráficos a cada segundo...");
         }
 
-        private double[] MeasureVisual(Bitmap bmp)
-        {
-            long sum=0, sumSq=0, edges=0, samples=0;
-            int step=Math.Max(1, Math.Min(bmp.Width,bmp.Height)/80);
-            for(int y=0;y<bmp.Height;y+=step) for(int x=0;x<bmp.Width;x+=step) {
-                Color p=bmp.GetPixel(x,y); int v=(p.R*299+p.G*587+p.B*114)/1000;
-                sum+=v; sumSq+=(long)v*v; samples++;
-                if(x+step<bmp.Width) { Color q=bmp.GetPixel(x+step,y); int w=(q.R*299+q.G*587+q.B*114)/1000; if(Math.Abs(v-w)>45) edges++; }
-                if(y+step<bmp.Height) { Color q=bmp.GetPixel(x,y+step); int w=(q.R*299+q.G*587+q.B*114)/1000; if(Math.Abs(v-w)>45) edges++; }
-            }
-            if(samples==0) return new double[]{0,0,0};
-            double mean=(double)sum/samples, variance=Math.Max(0,(double)sumSq/samples-mean*mean);
-            return new double[]{mean,Math.Sqrt(variance),(double)edges/(samples*2.0)};
-        }
 
-        private bool CheckVisualTrust(int i, Bitmap bmp)
-        {
-            double[] m=MeasureVisual(bmp);
-            if(!calibrated[i]) { referenceMetrics[i]=m; calibrated[i]=true; trusted[i]=false; return false; }
-            double[] r=referenceMetrics[i];
-            bool bad=Math.Abs(m[0]-r[0])>65 || Math.Abs(m[1]-r[1])>Math.Max(45,r[1]*1.8)
-                || (r[2]>0.002 && (m[2]<r[2]*0.30 || m[2]>r[2]*3.0));
-            if(bad) suspiciousCount[i]++; else if(suspiciousCount[i]>0) suspiciousCount[i]--;
-            trusted[i]=suspiciousCount[i]<3;
-            return trusted[i];
-        }
-
-        private void CaptureBoth()
-        {
             try
             {
                 for (int i = 0; i < 2; i++)
@@ -148,14 +111,13 @@ namespace Robo1Capture
                     using (Graphics g = Graphics.FromImage(bmp))
                     {
                         g.CopyFromScreen(regions[i].Location, Point.Empty, regions[i].Size, CopyPixelOperation.SourceCopy);
-                        CheckVisualTrust(i, bmp);
                         bmp.Save(Path.Combine(outputDir, "grafico" + (i + 1) + "_atual.png"), ImageFormat.Png);
                         using (Bitmap prepared = PrepareForOcr(bmp)) prepared.Save(Path.Combine(outputDir, "grafico" + (i + 1) + "_ocr.png"), ImageFormat.Png);
                     }
                 }
-                List<string> a = trusted[0] ? ReadMultipliers(Path.Combine(outputDir, "grafico1_ocr.png")) : new List<string>();
-                List<string> b = trusted[1] ? ReadMultipliers(Path.Combine(outputDir, "grafico2_ocr.png")) : new List<string>();
-                SetStatus("G1 " + (trusted[0] ? "CAPTURA OK" : "BLOQUEADA/ CALIBRANDO") + ": " + ProcessSequence(0, a) + Environment.NewLine + "G2 " + (trusted[1] ? "CAPTURA OK" : "BLOQUEADA/ CALIBRANDO") + ": " + ProcessSequence(1, b) + " · " + DateTime.Now.ToString("HH:mm:ss"));
+                
+                
+                
             }
             catch (Exception ex)
             {
@@ -166,7 +128,6 @@ namespace Robo1Capture
 
         private string ProcessSequence(int index, List<string> current)
         {
-            if (!trusted[index]) { pendingValue[index] = null; pendingCount[index] = 0; return calibrated[index] ? "BLOQUEADO: verificar/recalibrar" : "aguardando calibração"; }
             if (current == null || current.Count == 0)
             {
                 emptyReadCount[index]++;
