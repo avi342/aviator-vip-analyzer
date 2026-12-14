@@ -166,8 +166,9 @@ namespace Robo1Capture
 
         private string ProcessRound(int index, RoundRead read)
         {
-            // Mesmo ciclo do Android: sem o aviso, a rodada anterior terminou;
-            // quando o aviso aparece, lemos e confirmamos o multiplicador abaixo dele.
+            // Registro flexível: salva na primeira leitura válida.
+            // Mantém o bloqueio enquanto o aviso estiver visível para evitar
+            // gravar o mesmo resultado a cada segundo.
             if (read == null || !read.EndMarkerFound)
             {
                 roundRegistered[index] = false;
@@ -176,24 +177,19 @@ namespace Robo1Capture
                 return "aguardando VOOU PARA LONGE";
             }
 
+            if (roundRegistered[index])
+                return String.IsNullOrEmpty(read.Multiplier)
+                    ? "rodada já registrada"
+                    : read.Multiplier + "x · rodada já registrada";
+
             if (String.IsNullOrEmpty(read.Multiplier))
-                return "VOOU PARA LONGE · lendo multiplicador";
+                return "VOOU PARA LONGE · aguardando leitura";
 
             string value = read.Multiplier;
-            if (pendingRoundValue[index] == value) pendingRoundCount[index]++;
-            else
-            {
-                pendingRoundValue[index] = value;
-                pendingRoundCount[index] = 1;
-            }
-
-            if (roundRegistered[index])
-                return value + "x · rodada já registrada";
-            if (pendingRoundCount[index] < 2)
-                return value + "x · confirmando";
-
             SaveRound(index, value);
             roundRegistered[index] = true;
+            pendingRoundValue[index] = value;
+            pendingRoundCount[index] = 1;
             return value + "x · HISTÓRICO SALVO";
         }
 
