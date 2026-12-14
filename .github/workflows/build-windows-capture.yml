@@ -1,0 +1,22 @@
+name: Build Windows 7 capture prototype
+on:
+  push:
+    branches: [plataforma-web-cinco-graficos]
+    paths:
+      - 'windows-capture/**'
+      - '.github/workflows/build-windows-capture.yml'
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build .NET Framework 4.0 helper
+        shell: cmd
+        run: |
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe" windows-capture\Robo1Capture.csproj /p:Configuration=Release /p:OutputPath=bin\Release\
+      - name: Upload capture prototype
+        uses: actions/upload-artifact@v4
+        with:
+          name: Robo1Capture-prototype
+          path: windows-capture/bin/Release/Robo1Capture.exe
