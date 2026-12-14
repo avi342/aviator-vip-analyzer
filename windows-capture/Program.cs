@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using System.Collections.Generic;
 
 namespace Robo1Capture
 {
@@ -29,9 +30,8 @@ namespace Robo1Capture
         private string outputDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "capturas");
         private Label status;
         private string ocrDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ocr");
-        private string[] lastRead = new string[2];
-        private int[] stableCount = new int[2];
-        private bool[] savedCurrentRound = new bool[2];
+        private List<string>[] previousSequences = new List<string>[2];
+        private bool[] sequenceInitialized = new bool[2];
 
         public MainForm()
         {
@@ -114,9 +114,9 @@ namespace Robo1Capture
                         using (Bitmap prepared = PrepareForOcr(bmp)) prepared.Save(Path.Combine(outputDir, "grafico" + (i + 1) + "_ocr.png"), ImageFormat.Png);
                     }
                 }
-                string a = ReadMultiplier(Path.Combine(outputDir, "grafico1_ocr.png"));
-                string b = ReadMultiplier(Path.Combine(outputDir, "grafico2_ocr.png"));
-                SetStatus("Captura OK · G1: " + ShowRead(0, a) + " · G2: " + ShowRead(1, b) + " · " + DateTime.Now.ToString("HH:mm:ss"));
+                List<string> a = ReadMultipliers(Path.Combine(outputDir, "grafico1_ocr.png"));
+                List<string> b = ReadMultipliers(Path.Combine(outputDir, "grafico2_ocr.png"));
+                SetStatus("Captura OK · G1: " + ProcessSequence(0, a) + " · G2: " + ProcessSequence(1, b) + " · " + DateTime.Now.ToString("HH:mm:ss"));
             }
             catch (Exception ex)
             {
@@ -125,20 +125,61 @@ namespace Robo1Capture
             }
         }
 
-        private string ShowRead(int index, string value)
+        private string ProcessSequence(int index, List<string> current)
         {
-            if (String.IsNullOrEmpty(value)) { lastRead[index] = null; stableCount[index] = 0; savedCurrentRound[index] = false; return "OCR sem leitura"; }
-            if (value == lastRead[index]) stableCount[index]++; else { lastRead[index] = value; stableCount[index] = 1; savedCurrentRound[index] = false; }
-            if (stableCount[index] < 2) return value + " (confirmando)";
-            if (savedCurrentRound[index]) return value + "x confirmado";
+            if (current == null || current.Count == 0) return "OCR sem leitura";
+            if (!sequenceInitialized[index])
+            {
+                previousSequences[index] = current;
+                sequenceInitialized[index] = true;
+                return "referência carregada (" + current.Count + " valores)";
+            }
+            List<string> previous = previousSequences[index];
+            if (previous == null || previous.Count == 0)
+            {
+                previousSequences[index] = current;
+                return "referência atualizada";
+            }
+            if (SameSequence(previous, current))
+                return current[0] + "x aguardando nova rodada";
+
+            int overlap = 0;
+            int max = Math.Min(previous.Count, current.Count - 1);
+            for (int k = max; k >= 1; k--)
+            {
+                bool match = true;
+                for (int j = 0; j < k; j++)
+                    if (current[j + 1] != previous[j]) { match = false; break; }
+                if (match) { overlap = k; break; }
+            }
+
+            string message;
+            if (overlap > 0)
+            {
+                string newest = current[0];
+                SaveRound(index, newest);
+                message = newest + "x NOVA RODADA SALVA";
+            }
+            else message = "sequência mudou; aguardando confirmação";
+
+            previousSequences[index] = current;
+            return message;
+        }
+
+        private bool SameSequence(List<string> a, List<string> b)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++) if (a[i] != b[i]) return false;
+            return true;
+        }
+
+        private void SaveRound(int index, string value)
+        {
             string csv = Path.Combine(outputDir, "grafico" + (index + 1) + "_historico.csv");
             if (!File.Exists(csv)) File.AppendAllText(csv, "data_hora,multiplicador" + Environment.NewLine);
             string line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "," + value + Environment.NewLine;
             File.AppendAllText(csv, line);
-            savedCurrentRound[index] = true;
-            return value + "x salvo";
         }
-
 
         private Bitmap PrepareForOcr(Bitmap source)
         {
@@ -160,17 +201,17 @@ namespace Robo1Capture
             return result;
         }
 
-        private string ReadMultiplier(string imagePath)
+        private List<string> ReadMultipliers(string imagePath)
         {
             string exe = Path.Combine(ocrDir, "tesseract.exe");
             string tessdata = Path.Combine(ocrDir, "tessdata");
-            if (!File.Exists(exe)) return null;
-            if (!File.Exists(Path.Combine(tessdata, "eng.traineddata"))) return null;
+            if (!File.Exists(exe) || !File.Exists(Path.Combine(tessdata, "eng.traineddata")))
+                return new List<string>();
             try
             {
                 ProcessStartInfo info = new ProcessStartInfo();
                 info.FileName = exe;
-                info.Arguments = "\"" + imagePath + "\" stdout -l eng --tessdata-dir \"" + tessdata + "\" --oem 1 --psm 7 -c tessedit_char_whitelist=0123456789.,xX";
+                info.Arguments = "\"" + imagePath + "\" stdout -l eng --tessdata-dir \"" + tessdata + "\" --oem 1 --psm 6 -c tessedit_char_whitelist=0123456789.,xX";
                 info.WorkingDirectory = ocrDir;
                 info.UseShellExecute = false;
                 info.CreateNoWindow = true;
@@ -180,16 +221,27 @@ namespace Robo1Capture
                 {
                     string output = p.StandardOutput.ReadToEnd();
                     string error = p.StandardError.ReadToEnd();
-                    if (!p.WaitForExit(5000))
-                    {
-                        p.Kill();
-                        return null;
-                    }
-                    if (p.ExitCode != 0) return null;
-                    return ParseMultiplier(output);
+                    if (!p.WaitForExit(5000)) { p.Kill(); return new List<string>(); }
+                    if (p.ExitCode != 0) return new List<string>();
+                    return ParseMultipliers(output);
                 }
             }
-            catch { return null; }
+            catch { return new List<string>(); }
+        }
+
+        public static List<string> ParseMultipliers(string raw)
+        {
+            List<string> values = new List<string>();
+            if (String.IsNullOrEmpty(raw)) return values;
+            MatchCollection matches = Regex.Matches(raw.Replace(',', '.'), @"(?<![0-9])([0-9]{1,4}(?:\.[0-9]{1,2})?)[ ]*[xX]");
+            foreach (Match m in matches)
+            {
+                decimal value;
+                if (Decimal.TryParse(m.Groups[1].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value)
+                    && value >= 1.0m && value <= 10000m)
+                    values.Add(value.ToString("0.00", CultureInfo.InvariantCulture));
+            }
+            return values;
         }
 
         public static string ParseMultiplier(string raw)
