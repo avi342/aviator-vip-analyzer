@@ -36,7 +36,9 @@ object Robo4Soma {
                     val inicio = tempos.getOrNull(indiceRosa)?.takeIf { it > 0L } ?: 0L
                     val fim = tempos.getOrNull(i)?.takeIf { it > 0L } ?: 0L
                     val intervalo = if (inicio > 0L && fim > inicio) (fim - inicio) / 60000.0 else 0.0
-                    somaA = somaA.add(parte) // inclui a rosa final na soma A\n                    somaB = somaB.add(parte) // soma B inclui rosa inicial e final\n                    val a = somaA.toDouble(); val b = somaB.toDouble()
+                    somaA = somaA.add(parte) // inclui a rosa final na soma A
+                    somaB = somaB.add(parte) // soma B inclui rosa inicial e final
+                    val a = somaA.toDouble(); val b = somaB.toDouble()
                     ciclos += Ciclo(valores[indiceRosa], valor, rodadas, a, b, inicio, fim, intervalo,
                         if (intervalo > 0.0) kotlin.math.abs(a - intervalo) else -1.0,
                         if (intervalo > 0.0) kotlin.math.abs(b - intervalo) else -1.0)
