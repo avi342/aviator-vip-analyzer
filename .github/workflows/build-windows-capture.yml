@@ -17,7 +17,9 @@ jobs:
           sudo apt-get install -y mono-devel p7zip-full
       - name: Compile .NET Framework 4.0 capture helper
         run: |
-          mkdir -p build/Robo1Capture/ocr
+          mkdir -p build/Robo1Capture/ocr build/Robo1Capture/capturas
+          printf 'data_hora,multiplicador\\n' > build/Robo1Capture/capturas/grafico1_historico.csv
+          printf 'data_hora,multiplicador\\n' > build/Robo1Capture/capturas/grafico2_historico.csv
           mcs -sdk:4 -target:winexe -out:build/Robo1Capture/Robo1Capture.exe -r:System.Windows.Forms -r:System.Drawing windows-capture/Program.cs
       - name: Download and bundle Windows x64 Tesseract 4.0
         shell: bash
