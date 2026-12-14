@@ -2,97 +2,67 @@ package br.com.aviatorvip
 
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 /**
- * Robô 4: entre referências 4.00x–4.99x, soma somente a parte decimal
- * de cada multiplicador do ciclo, incluindo as duas referências.
+ * Robô 4 — ciclos entre multiplicadores rosa (10x ou mais).
+ * Soma A exclui a rosa inicial e inclui os resultados seguintes até a rosa final.
+ * Soma B também inclui a parte decimal da rosa inicial.
+ * Entradas mais recentes primeiro; o cálculo é feito em ordem cronológica.
  */
 object Robo4Soma {
-    data class Atual(
-        val base: Double,
-        val referenciaFinal: Double,
-        val rodadas: Int,
-        val somaMinutos: Double,
-        val horarioReferencia: String,
-        val horarioProjetado: String
-    )
-    data class Relatorio(val ultimoCicloFechado: Atual?)
+    data class Ciclo(val rosaInicial: Double, val rosaFinal: Double, val rodadasIntermediarias: Int,
+        val somaA: Double, val somaB: Double, val inicio: Long, val fim: Long,
+        val intervaloMinutos: Double, val erroA: Double, val erroB: Double)
+    data class Relatorio(val ciclos: List<Ciclo>) { val ultimo: Ciclo? get() = ciclos.lastOrNull() }
+    private fun decimal(valor: Double): BigDecimal = BigDecimal.valueOf(valor).remainder(BigDecimal.ONE).abs()
 
-    private fun ehReferencia4x(valor: Double): Boolean = valor >= 4.0 && valor < 5.0
-
-    private fun parteDecimal(valor: Double): BigDecimal =
-        BigDecimal.valueOf(valor).remainder(BigDecimal.ONE)
-
-    fun analisar(
-        resultadosRecentes: List<Double>,
-        temposRecentes: List<Long>,
-        horariosRecentes: List<String> = emptyList(),
-        agora: Long = System.currentTimeMillis()
-    ): Relatorio {
+    fun analisar(resultadosRecentes: List<Double>, temposRecentes: List<Long>,
+        horariosRecentes: List<String> = emptyList(), agora: Long = System.currentTimeMillis()): Relatorio {
         val valores = resultadosRecentes.asReversed()
         val tempos = temposRecentes.asReversed()
-        val horas = horariosRecentes.asReversed()
-        var iniciou = false
-        var base = 0.0
-        var soma = BigDecimal.ZERO
+        val ciclos = mutableListOf<Ciclo>()
+        var indiceRosa = -1
+        var somaA = BigDecimal.ZERO
+        var somaB = BigDecimal.ZERO
         var rodadas = 0
-        var ultimo: Atual? = null
-
         for (i in valores.indices) {
             val valor = valores[i]
-            if (!valor.isFinite() || valor < 0.0) continue
-            if (ehReferencia4x(valor)) {
-                if (iniciou) {
-                    soma = soma.add(parteDecimal(valor))
-                    val instante = tempos.getOrNull(i)?.takeIf { it > 0L }
-                        ?: parseHorarioLocal(horas.getOrNull(i), agora)
-                    val baseTexto = if (instante > 0L) formatarHorario(instante) else "--:--:--"
-                    val projetado = if (instante > 0L) {
-                        formatarHorario(instante + soma.multiply(BigDecimal("60000")).toLong())
-                    } else "--:--:--"
-                    ultimo = Atual(base, valor, rodadas, soma.toDouble(), baseTexto, projetado)
+            if (!valor.isFinite() || valor < 1.0) continue
+            val parte = decimal(valor)
+            if (valor >= 10.0) {
+                if (indiceRosa >= 0) {
+                    val inicio = tempos.getOrNull(indiceRosa)?.takeIf { it > 0L } ?: 0L
+                    val fim = tempos.getOrNull(i)?.takeIf { it > 0L } ?: 0L
+                    val intervalo = if (inicio > 0L && fim > inicio) (fim - inicio) / 60000.0 else 0.0
+                    val a = somaA.toDouble(); val b = somaB.toDouble()
+                    ciclos += Ciclo(valores[indiceRosa], valor, rodadas, a, b, inicio, fim, intervalo,
+                        if (intervalo > 0.0) kotlin.math.abs(a - intervalo) else -1.0,
+                        if (intervalo > 0.0) kotlin.math.abs(b - intervalo) else -1.0)
                 }
-                iniciou = true
-                base = valor
-                soma = parteDecimal(valor)
-                rodadas = 0
-            } else if (iniciou) {
-                soma = soma.add(parteDecimal(valor))
-                rodadas++
+                indiceRosa = i; somaA = BigDecimal.ZERO; somaB = parte; rodadas = 0
+            } else if (indiceRosa >= 0) {
+                somaA = somaA.add(parte); somaB = somaB.add(parte); rodadas++
             }
         }
-        return Relatorio(ultimo)
+        return Relatorio(ciclos)
     }
 
-    private fun parseHorarioLocal(horario: String?, agora: Long): Long {
-        if (horario.isNullOrBlank() || horario == "--:--:--") return 0L
-        return try {
-            val parsed = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).apply { isLenient = false }.parse(horario)
-                ?: return 0L
-            val hora = Calendar.getInstance().apply { timeInMillis = agora }
-            val parte = Calendar.getInstance().apply { time = parsed }
-            hora.set(Calendar.HOUR_OF_DAY, parte.get(Calendar.HOUR_OF_DAY))
-            hora.set(Calendar.MINUTE, parte.get(Calendar.MINUTE))
-            hora.set(Calendar.SECOND, parte.get(Calendar.SECOND))
-            hora.set(Calendar.MILLISECOND, 0)
-            hora.timeInMillis
-        } catch (_: Exception) { 0L }
-    }
-
-    private fun formatarHorario(instante: Long): String =
-        SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(instante))
+    private fun hora(instante: Long): String = if (instante > 0L)
+        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(instante)) else "--:--"
 
     fun formatar(relatorio: Relatorio): String {
-        val ciclo = relatorio.ultimoCicloFechado
-            ?: return "ROBÔ 4 • SOMA DECIMAL ENTRE 4x\nAGUARDANDO PRÓXIMA REFERÊNCIA"
+        val c = relatorio.ultimo ?: return "ROBÔ 4 • SOMA ENTRE ROSAS 10x+\nAGUARDANDO DOIS MULTIPLICADORES ROSA"
         return buildString {
-            append("ROBÔ 4 • SOMA DECIMAL ENTRE 4x\n")
-            append(String.format(Locale.US, "%.2fx → %.2fx  •  %d RODADAS\n", ciclo.base, ciclo.referenciaFinal, ciclo.rodadas))
-            append(String.format(Locale.US, "SOMA DOS DECIMAIS: %.2f MIN  •  BASE: %s\n", ciclo.somaMinutos, ciclo.horarioReferencia))
-            append("HORÁRIO PROJETADO: ${ciclo.horarioProjetado}")
+            append("ROBÔ 4 • SOMA ENTRE ROSAS 10x+\n")
+            append(String.format(Locale.US, "%.2fx → %.2fx  •  %d rodadas\n", c.rosaInicial, c.rosaFinal, c.rodadasIntermediarias))
+            append(String.format(Locale.US, "SOMA A %.2f  |  SOMA B %.2f\n", c.somaA, c.somaB))
+            append("INTERVALO REAL: ")
+            append(if (c.intervaloMinutos > 0.0) String.format(Locale.US, "%.2f min", c.intervaloMinutos) else "sem horário válido")
+            append("  •  " + hora(c.inicio) + "–" + hora(c.fim) + "\n")
+            if (c.intervaloMinutos > 0.0) append(String.format(Locale.US, "ERRO A %.2f min  |  ERRO B %.2f min", c.erroA, c.erroB))
+            else append("Aguardando horários válidos para medir o erro.")
         }
     }
 }
