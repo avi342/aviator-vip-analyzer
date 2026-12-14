@@ -31,6 +31,7 @@ namespace Robo1Capture
         private string ocrDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ocr");
         private string[] lastRead = new string[2];
         private int[] stableCount = new int[2];
+        private bool[] savedCurrentRound = new bool[2];
 
         public MainForm()
         {
@@ -125,14 +126,15 @@ namespace Robo1Capture
 
         private string ShowRead(int index, string value)
         {
-            if (String.IsNullOrEmpty(value)) { lastRead[index] = null; stableCount[index] = 0; return "lendo..."; }
-            if (value == lastRead[index]) stableCount[index]++; else { lastRead[index] = value; stableCount[index] = 1; }
+            if (String.IsNullOrEmpty(value)) { lastRead[index] = null; stableCount[index] = 0; savedCurrentRound[index] = false; return "OCR sem leitura"; }
+            if (value == lastRead[index]) stableCount[index]++; else { lastRead[index] = value; stableCount[index] = 1; savedCurrentRound[index] = false; }
             if (stableCount[index] < 2) return value + " (confirmando)";
+            if (savedCurrentRound[index]) return value + "x confirmado";
             string csv = Path.Combine(outputDir, "grafico" + (index + 1) + "_historico.csv");
             if (!File.Exists(csv)) File.AppendAllText(csv, "data_hora,multiplicador" + Environment.NewLine);
             string line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "," + value + Environment.NewLine;
             File.AppendAllText(csv, line);
-            stableCount[index] = 0;
+            savedCurrentRound[index] = true;
             return value + "x salvo";
         }
 
