@@ -1,4 +1,4 @@
-name: Build Windows 7 capture prototype
+name: Build Windows 7 capture package
 on:
   push:
     branches: [plataforma-web-cinco-graficos]
@@ -11,14 +11,56 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Mono compiler
-        run: sudo apt-get update && sudo apt-get install -y mono-devel
-      - name: Compile .NET 4.0 Windows Forms helper
+      - name: Install Mono and extraction tools
         run: |
-          mkdir -p windows-capture/bin/Release
-          mcs -sdk:4 -target:winexe -out:windows-capture/bin/Release/Robo1Capture.exe -r:System.Windows.Forms -r:System.Drawing windows-capture/Program.cs
-      - name: Upload capture prototype
+          sudo apt-get update
+          sudo apt-get install -y mono-devel p7zip-full
+      - name: Compile .NET Framework 4.0 capture helper
+        run: |
+          mkdir -p build/Robo1Capture/ocr
+          mcs -sdk:4 -target:winexe -out:build/Robo1Capture/Robo1Capture.exe -r:System.Windows.Forms -r:System.Drawing windows-capture/Program.cs
+      - name: Download and bundle Windows x64 Tesseract 4.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://digi.bib.uni-mannheim.de/tesseract/tesseract-ocr-w64-setup-v4.0.0.20181030.exe"
+          curl -fL --retry 3 "$URL" -o /tmp/tesseract-setup.exe
+          mkdir -p /tmp/tesseract-extracted
+          7z x /tmp/tesseract-setup.exe -o/tmp/tesseract-extracted -y
+          TESS_EXE="$(find /tmp/tesseract-extracted -type f -iname tesseract.exe -print -quit)"
+          test -n "$TESS_EXE"
+          TESS_DIR="$(dirname "$TESS_EXE")"
+          cp -a "$TESS_DIR/." build/Robo1Capture/ocr/
+          if [ ! -f build/Robo1Capture/ocr/tessdata/eng.traineddata ]; then
+            echo "Tesseract English traineddata was not found in extracted installer."
+            find /tmp/tesseract-extracted -iname '*.traineddata' -print
+            exit 1
+          fi
+          build/Robo1Capture/ocr/tesseract.exe --version || true
+      - name: Add usage instructions
+        run: |
+          cat > build/Robo1Capture/LEIA-ME.txt <<'EOF'
+          CAPTURADOR DOS DOIS GRAFICOS - WINDOWS
+          
+          1. Extraia a pasta completa para um local do computador.
+          2. Nao separe Robo1Capture.exe da pasta ocr.
+          3. Abra Robo1Capture.exe.
+          4. Deixe os dois graficos visiveis na tela.
+          5. Selecione a area do multiplicador do Grafico 1 e depois do Grafico 2.
+          6. Clique em Iniciar captura.
+          
+          As imagens e os CSVs ficam na pasta capturas, ao lado do programa.
+          O OCR esta incluído na pasta ocr.
+          Este pacote e um prototipo de captura; a integracao com as quatro analises
+          do Robo 1 ainda depende da validacao da leitura no computador.
+          EOF
+      - name: Package Windows capture app and OCR
+        run: |
+          cd build
+          zip -qr Robo1Capture-Windows7-x64.zip Robo1Capture
+      - name: Upload complete Windows package
         uses: actions/upload-artifact@v4
         with:
-          name: Robo1Capture-prototype
-          path: windows-capture/bin/Release/Robo1Capture.exe
+          name: Robo1Capture-Windows7-x64
+          path: build/Robo1Capture-Windows7-x64.zip
+          if-no-files-found: error
