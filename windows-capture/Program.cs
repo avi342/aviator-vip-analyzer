@@ -210,10 +210,10 @@ namespace Robo1Capture
                     if (!p.WaitForExit(5000) || p.ExitCode != 0) return result;
 
                     List<OcrWord> words = new List<OcrWord>();
-                    string[] lines = output.Split(new char[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries);
+                    string[] lines = output.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
                     foreach (string line in lines)
                     {
-                        string[] parts = line.Split('\\t');
+                        string[] parts = line.Split('\t');
                         if (parts.Length < 12 || parts[0] != "5") continue;
                         int top, height;
                         if (!Int32.TryParse(parts[7], out top) || !Int32.TryParse(parts[8], out height)) continue;
