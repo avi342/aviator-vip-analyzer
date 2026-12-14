@@ -8,13 +8,15 @@ on:
   workflow_dispatch:
 jobs:
   build:
-    runs-on: windows-2022
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build .NET Framework 4.0 helper
-        shell: cmd
+      - name: Install Mono compiler
+        run: sudo apt-get update && sudo apt-get install -y mono-devel
+      - name: Compile .NET 4.0 Windows Forms helper
         run: |
-          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe" windows-capture\Robo1Capture.csproj /p:Configuration=Release /p:OutputPath=bin\Release\
+          mkdir -p windows-capture/bin/Release
+          mcs -sdk:4 -target:winexe -out:windows-capture/bin/Release/Robo1Capture.exe -r:System.Windows.Forms -r:System.Drawing windows-capture/Program.cs
       - name: Upload capture prototype
         uses: actions/upload-artifact@v4
         with:
