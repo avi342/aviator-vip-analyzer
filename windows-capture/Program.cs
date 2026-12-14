@@ -137,9 +137,9 @@ namespace Robo1Capture
                     using (Graphics g = Graphics.FromImage(bmp))
                     {
                         g.CopyFromScreen(regions[i].Location, Point.Empty, regions[i].Size, CopyPixelOperation.SourceCopy);
-                        bmp.Save(Path.Combine(outputDir, "grafico" + (i + 1) + "_atual.png"), ImageFormat.Png);
+                        SavePng(bmp, Path.Combine(outputDir, "grafico" + (i + 1) + "_atual.png"));
                         using (Bitmap prepared = PrepareForOcr(bmp))
-                            prepared.Save(Path.Combine(outputDir, "grafico" + (i + 1) + "_ocr.png"), ImageFormat.Png);
+                            SavePng(prepared, Path.Combine(outputDir, "grafico" + (i + 1) + "_ocr.png"));
                     }
                 }
                 RoundRead a = ReadRound(Path.Combine(outputDir, "grafico1_ocr.png"));
@@ -149,7 +149,17 @@ namespace Robo1Capture
             catch (Exception ex)
             {
                 timer.Stop();
-                SetStatus("Falha na captura: " + ex.Message);
+                SetStatus("Falha na captura (" + ex.GetType().Name + "): " + ex.Message);
+            }
+        }
+
+        private void SavePng(Bitmap image, string path)
+        {
+            // Grava por fluxo, evitando falhas do GDI+ ao salvar diretamente pelo caminho.
+            using (FileStream stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read))
+            {
+                image.Save(stream, ImageFormat.Png);
+                stream.Flush();
             }
         }
 
