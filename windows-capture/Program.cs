@@ -7,6 +7,10 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Collections.Generic;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
 
 namespace Robo1Capture
 {
@@ -36,6 +40,11 @@ namespace Robo1Capture
         private bool[] roundRegistered = new bool[2];
         private string[] pendingRoundValue = new string[2];
         private int[] pendingRoundCount = new int[2];
+        private List<string>[] liveValues = new List<string>[] { new List<string>(), new List<string>() };
+        private List<long>[] liveTimes = new List<long>[] { new List<long>(), new List<long>() };
+        private TcpListener apiListener;
+        private Thread apiThread;
+        private volatile bool apiRunning;
 
         private class OcrWord
         {
@@ -116,6 +125,7 @@ namespace Robo1Capture
             Directory.CreateDirectory(outputDir);
             EnsureHistoryFile(0);
             EnsureHistoryFile(1);
+            StartLocalApi();
             timer.Start();
             SetStatus("Capturando os dois gráficos a cada segundo...");
         }
@@ -289,8 +299,11 @@ namespace Robo1Capture
         {
             string csv = Path.Combine(outputDir, "grafico" + (index + 1) + "_historico.csv");
             if (!File.Exists(csv)) File.AppendAllText(csv, "data_hora,multiplicador" + Environment.NewLine);
-            string line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "," + value + Environment.NewLine;
+            DateTime now = DateTime.Now;
+            string line = now.ToString("yyyy-MM-dd HH:mm:ss") + "," + value + Environment.NewLine;
             File.AppendAllText(csv, line);
+            liveValues[index].Add(value);
+            liveTimes[index].Add((long)(now.ToUniversalTime() - new DateTime(1970, 1, 1)).TotalMilliseconds);
         }
 
         private Bitmap PrepareForOcr(Bitmap source)
@@ -365,6 +378,93 @@ namespace Robo1Capture
             if (!Decimal.TryParse(m.Groups[1].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value)) return null;
             if (value < 1.0m || value > 10000m) return null;
             return value.ToString("0.00", CultureInfo.InvariantCulture);
+        }
+
+        private void StartLocalApi()
+        {
+            if (apiRunning) return;
+            try
+            {
+                apiListener = new TcpListener(IPAddress.Loopback, 8765);
+                apiListener.Start();
+                apiRunning = true;
+                apiThread = new Thread(LocalApiLoop);
+                apiThread.IsBackground = true;
+                apiThread.Start();
+                SetStatus("API local ativa em 127.0.0.1:8765 · iniciando captura...");
+            }
+            catch (Exception ex)
+            {
+                apiRunning = false;
+                SetStatus("API local indisponível: " + ex.Message);
+            }
+        }
+
+        private void LocalApiLoop()
+        {
+            while (apiRunning)
+            {
+                try
+                {
+                    TcpClient client = apiListener.AcceptTcpClient();
+                    ThreadPool.QueueUserWorkItem(delegate(object state) { HandleApiClient((TcpClient)state); }, client);
+                }
+                catch { if (!apiRunning) break; }
+            }
+        }
+
+        private void HandleApiClient(TcpClient client)
+        {
+            using (client)
+            {
+                try
+                {
+                    NetworkStream stream = client.GetStream();
+                    stream.ReadTimeout = 2000;
+                    StreamReader reader = new StreamReader(stream, Encoding.ASCII);
+                    string request = reader.ReadLine();
+                    string line;
+                    while (!String.IsNullOrEmpty(line = reader.ReadLine())) { }
+                    string body = "{}";
+                    if (request != null && request.StartsWith("GET /api/history"))
+                        body = BuildHistoryJson();
+                    byte[] data = Encoding.UTF8.GetBytes(body);
+                    string headers = "HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: " + data.Length + "\r\n\r\n";
+                    byte[] head = Encoding.ASCII.GetBytes(headers);
+                    stream.Write(head, 0, head.Length);
+                    stream.Write(data, 0, data.Length);
+                    stream.Flush();
+                }
+                catch { }
+            }
+        }
+
+        private string BuildHistoryJson()
+        {
+            StringBuilder json = new StringBuilder();
+            json.Append("{\"graph1\":[");
+            AppendGraphJson(json, 0);
+            json.Append("],\"graph2\":[");
+            AppendGraphJson(json, 1);
+            json.Append("]}");
+            return json.ToString();
+        }
+
+        private void AppendGraphJson(StringBuilder json, int index)
+        {
+            for (int i = 0; i < liveValues[index].Count; i++)
+            {
+                if (i > 0) json.Append(",");
+                json.Append("{\"v\":").Append(liveValues[index][i]);
+                json.Append(",\"t\":").Append(liveTimes[index][i]).Append("}");
+            }
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            apiRunning = false;
+            try { if (apiListener != null) apiListener.Stop(); } catch { }
+            base.OnFormClosed(e);
         }
 
         private void SetStatus(string value) { status.Text = value; }
