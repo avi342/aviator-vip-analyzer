@@ -230,7 +230,11 @@ namespace Robo1Capture
                         if (!Int32.TryParse(parts[7], out top) || !Int32.TryParse(parts[8], out height)) continue;
                         string word = parts[11].Trim();
                         if (word.Length > 0)
-                            int left;\n                        if (!Int32.TryParse(parts[6], out left)) continue;\n                        words.Add(new OcrWord { Text = word.ToUpperInvariant(), Top = top, Left = left, Bottom = top + height });
+                        {
+                            int left;
+                            if (!Int32.TryParse(parts[6], out left)) continue;
+                            words.Add(new OcrWord { Text = word.ToUpperInvariant(), Top = top, Left = left, Bottom = top + height });
+                        }
                     }
 
                     // Tesseract pode juntar ou separar palavras; testa sequências de 1 a 5 tokens.
