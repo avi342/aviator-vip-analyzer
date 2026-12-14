@@ -30,8 +30,9 @@ namespace Robo1Capture
         private string outputDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "capturas");
         private Label status;
         private string ocrDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ocr");
-        private List<string>[] previousSequences = new List<string>[2];
-        private bool[] sequenceInitialized = new bool[2];
+        private string[] lastSavedValue = new string[2];
+        private string[] pendingValue = new string[2];
+        private int[] pendingCount = new int[2];
 
         public MainForm()
         {
@@ -128,49 +129,26 @@ namespace Robo1Capture
         private string ProcessSequence(int index, List<string> current)
         {
             if (current == null || current.Count == 0) return "OCR sem leitura";
-            if (!sequenceInitialized[index])
-            {
-                previousSequences[index] = current;
-                sequenceInitialized[index] = true;
-                return "referência carregada (" + current.Count + " valores)";
-            }
-            List<string> previous = previousSequences[index];
-            if (previous == null || previous.Count == 0)
-            {
-                previousSequences[index] = current;
-                return "referência atualizada";
-            }
-            if (SameSequence(previous, current))
-                return current[0] + "x aguardando nova rodada";
 
-            int overlap = 0;
-            int max = Math.Min(previous.Count, current.Count - 1);
-            for (int k = max; k >= 1; k--)
+            // Cada área selecionada mostra um único multiplicador atual.
+            // Exigimos duas leituras iguais consecutivas antes de gravar.
+            string value = current[0];
+            if (pendingValue[index] == value) pendingCount[index]++;
+            else
             {
-                bool match = true;
-                for (int j = 0; j < k; j++)
-                    if (current[j + 1] != previous[j]) { match = false; break; }
-                if (match) { overlap = k; break; }
+                pendingValue[index] = value;
+                pendingCount[index] = 1;
             }
 
-            string message;
-            if (overlap > 0)
-            {
-                string newest = current[0];
-                SaveRound(index, newest);
-                message = newest + "x NOVA RODADA SALVA";
-            }
-            else message = "sequência mudou; aguardando confirmação";
+            if (pendingCount[index] < 2)
+                return value + "x confirmando leitura";
 
-            previousSequences[index] = current;
-            return message;
-        }
+            if (lastSavedValue[index] == value)
+                return value + "x já registrado";
 
-        private bool SameSequence(List<string> a, List<string> b)
-        {
-            if (a.Count != b.Count) return false;
-            for (int i = 0; i < a.Count; i++) if (a[i] != b[i]) return false;
-            return true;
+            SaveRound(index, value);
+            lastSavedValue[index] = value;
+            return value + "x HISTÓRICO SALVO";
         }
 
         private void SaveRound(int index, string value)
