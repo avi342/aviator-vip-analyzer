@@ -33,7 +33,22 @@ namespace Robo1Capture
         private string[] lastSavedValue = new string[2];
         private string[] pendingValue = new string[2];
         private int[] pendingCount = new int[2];
-        private int[] emptyReadCount = new int[2];
+        private bool[] roundRegistered = new bool[2];
+        private string[] pendingRoundValue = new string[2];
+        private int[] pendingRoundCount = new int[2];
+
+        private class OcrWord
+        {
+            public string Text;
+            public int Top;
+            public int Bottom;
+        }
+
+        private class RoundRead
+        {
+            public bool EndMarkerFound;
+            public string Multiplier;
+        }
 
         public MainForm()
         {
@@ -127,9 +142,9 @@ namespace Robo1Capture
                             prepared.Save(Path.Combine(outputDir, "grafico" + (i + 1) + "_ocr.png"), ImageFormat.Png);
                     }
                 }
-                List<string> a = ReadMultipliers(Path.Combine(outputDir, "grafico1_ocr.png"));
-                List<string> b = ReadMultipliers(Path.Combine(outputDir, "grafico2_ocr.png"));
-                SetStatus("Captura ativa · G1: " + ProcessSequence(0, a) + " · G2: " + ProcessSequence(1, b) + " · " + DateTime.Now.ToString("HH:mm:ss"));
+                RoundRead a = ReadRound(Path.Combine(outputDir, "grafico1_ocr.png"));
+                RoundRead b = ReadRound(Path.Combine(outputDir, "grafico2_ocr.png"));
+                SetStatus("Captura ativa · G1: " + ProcessRound(0, a) + " · G2: " + ProcessRound(1, b) + " · " + DateTime.Now.ToString("HH:mm:ss"));
             }
             catch (Exception ex)
             {
@@ -138,43 +153,106 @@ namespace Robo1Capture
             }
         }
 
-        private string ProcessSequence(int index, List<string> current)
+        private string ProcessRound(int index, RoundRead read)
         {
-            if (current == null || current.Count == 0)
+            // Mesmo ciclo do Android: sem o aviso, a rodada anterior terminou;
+            // quando o aviso aparece, lemos e confirmamos o multiplicador abaixo dele.
+            if (read == null || !read.EndMarkerFound)
             {
-                emptyReadCount[index]++;
-                pendingValue[index] = null;
-                pendingCount[index] = 0;
-                // Uma tela sem multiplicador por alguns segundos pode indicar a transição entre rodadas.
-                // Só então liberamos um valor igual para ser registrado novamente.
-                if (emptyReadCount[index] >= 3)
-                {
-                    lastSavedValue[index] = null;
-                    return "aguardando resultado · confira zoom/posição se persistir";
-                }
-                return "transição/sem leitura";
+                roundRegistered[index] = false;
+                pendingRoundValue[index] = null;
+                pendingRoundCount[index] = 0;
+                return "aguardando VOOU PARA LONGE";
             }
-            emptyReadCount[index] = 0;
 
-            // Cada área selecionada mostra um único multiplicador atual.
-            // Exigimos duas leituras iguais consecutivas antes de gravar.
-            string value = current[0];
-            if (pendingValue[index] == value) pendingCount[index]++;
+            if (String.IsNullOrEmpty(read.Multiplier))
+                return "VOOU PARA LONGE · lendo multiplicador";
+
+            string value = read.Multiplier;
+            if (pendingRoundValue[index] == value) pendingRoundCount[index]++;
             else
             {
-                pendingValue[index] = value;
-                pendingCount[index] = 1;
+                pendingRoundValue[index] = value;
+                pendingRoundCount[index] = 1;
             }
 
-            if (pendingCount[index] < 2)
-                return value + "x confirmando leitura";
-
-            if (lastSavedValue[index] == value)
-                return value + "x já registrado";
+            if (roundRegistered[index])
+                return value + "x · rodada já registrada";
+            if (pendingRoundCount[index] < 2)
+                return value + "x · confirmando";
 
             SaveRound(index, value);
-            lastSavedValue[index] = value;
-            return value + "x HISTÓRICO SALVO";
+            roundRegistered[index] = true;
+            return value + "x · HISTÓRICO SALVO";
+        }
+
+        private RoundRead ReadRound(string imagePath)
+        {
+            string exe = Path.Combine(ocrDir, "tesseract.exe");
+            string tessdata = Path.Combine(ocrDir, "tessdata");
+            RoundRead result = new RoundRead();
+            if (!File.Exists(exe) || !File.Exists(Path.Combine(tessdata, "eng.traineddata")))
+                return result;
+            try
+            {
+                ProcessStartInfo info = new ProcessStartInfo();
+                info.FileName = exe;
+                info.Arguments = "\"" + imagePath + "\" stdout -l eng --tessdata-dir \"" + tessdata + "\" --oem 1 --psm 6 tsv";
+                info.WorkingDirectory = ocrDir;
+                info.UseShellExecute = false;
+                info.CreateNoWindow = true;
+                info.RedirectStandardOutput = true;
+                info.RedirectStandardError = true;
+                using (Process p = Process.Start(info))
+                {
+                    string output = p.StandardOutput.ReadToEnd();
+                    string error = p.StandardError.ReadToEnd();
+                    if (!p.WaitForExit(5000) || p.ExitCode != 0) return result;
+
+                    List<OcrWord> words = new List<OcrWord>();
+                    string[] lines = output.Split(new char[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries);
+                    foreach (string line in lines)
+                    {
+                        string[] parts = line.Split('\\t');
+                        if (parts.Length < 12 || parts[0] != "5") continue;
+                        int top, height;
+                        if (!Int32.TryParse(parts[7], out top) || !Int32.TryParse(parts[8], out height)) continue;
+                        string word = parts[11].Trim();
+                        if (word.Length > 0)
+                            words.Add(new OcrWord { Text = word.ToUpperInvariant(), Top = top, Bottom = top + height });
+                    }
+
+                    // Procura a sequência textual VOOU PARA LONGE entre as palavras reconhecidas.
+                    words.Sort(delegate(OcrWord x, OcrWord y) { return x.Top.CompareTo(y.Top); });
+                    int markerBottom = -1;
+                    for (int i = 0; i <= words.Count - 3; i++)
+                    {
+                        string phrase = words[i].Text + " " + words[i + 1].Text + " " + words[i + 2].Text;
+                        if (phrase.Contains("VOOU PARA LONGE") ||
+                            (words[i].Text.Contains("VOOU") && words[i + 1].Text.Contains("PARA") && words[i + 2].Text.Contains("LONGE")))
+                        {
+                            markerBottom = Math.Max(words[i].Bottom, Math.Max(words[i + 1].Bottom, words[i + 2].Bottom));
+                            break;
+                        }
+                    }
+
+                    if (markerBottom < 0) return result;
+                    result.EndMarkerFound = true;
+
+                    foreach (OcrWord word in words)
+                    {
+                        if (word.Top < markerBottom) continue;
+                        string value = ParseMultiplier(word.Text);
+                        if (value != null)
+                        {
+                            result.Multiplier = value;
+                            break;
+                        }
+                    }
+                    return result;
+                }
+            }
+            catch { return result; }
         }
 
         private void SaveRound(int index, string value)
