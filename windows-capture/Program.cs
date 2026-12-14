@@ -222,28 +222,39 @@ namespace Robo1Capture
                             words.Add(new OcrWord { Text = word.ToUpperInvariant(), Top = top, Bottom = top + height });
                     }
 
-                    // Procura a sequência textual VOOU PARA LONGE entre as palavras reconhecidas.
+                    // Tesseract pode juntar ou separar palavras; testa sequências de 1 a 5 tokens.
                     words.Sort(delegate(OcrWord x, OcrWord y) { return x.Top.CompareTo(y.Top); });
                     int markerBottom = -1;
-                    for (int i = 0; i <= words.Count - 3; i++)
+                    for (int i = 0; i < words.Count && markerBottom < 0; i++)
                     {
-                        string phrase = words[i].Text + " " + words[i + 1].Text + " " + words[i + 2].Text;
-                        if (phrase.Contains("VOOU PARA LONGE") ||
-                            (words[i].Text.Contains("VOOU") && words[i + 1].Text.Contains("PARA") && words[i + 2].Text.Contains("LONGE")))
+                        string joined = "";
+                        int bottom = words[i].Bottom;
+                        for (int j = i; j < words.Count && j < i + 5; j++)
                         {
-                            markerBottom = Math.Max(words[i].Bottom, Math.Max(words[i + 1].Bottom, words[i + 2].Bottom));
-                            break;
+                            if (j > i && words[j].Top - words[j - 1].Bottom > 35) break;
+                            joined += NormalizeOcrText(words[j].Text);
+                            bottom = Math.Max(bottom, words[j].Bottom);
+                            if (joined.Contains("VOOUPARALONGE"))
+                            {
+                                markerBottom = bottom;
+                                break;
+                            }
                         }
                     }
 
                     if (markerBottom < 0) return result;
                     result.EndMarkerFound = true;
 
-                    foreach (OcrWord word in words)
+                    // Procura um multiplicador abaixo do aviso; aceita o "x" separado pelo OCR.
+                    for (int i = 0; i < words.Count; i++)
                     {
-                        if (word.Top < markerBottom) continue;
-                        string value = ParseMultiplier(word.Text);
-                        if (value != null)
+                        if (words[i].Top < markerBottom) continue;
+                        string candidate = words[i].Text;
+                        if (i + 1 < words.Count && words[i + 1].Top >= markerBottom &&
+                            Regex.IsMatch(words[i + 1].Text, @"^[xX]$"))
+                            candidate += "x";
+                        string value = ParseMultiplier(candidate);
+                        if (value != null && (candidate.IndexOf('x') >= 0 || candidate.IndexOf('X') >= 0))
                         {
                             result.Multiplier = value;
                             break;
@@ -253,6 +264,14 @@ namespace Robo1Capture
                 }
             }
             catch { return result; }
+        }
+
+        private string NormalizeOcrText(string value)
+        {
+            if (String.IsNullOrEmpty(value)) return "";
+            string upper = value.ToUpperInvariant();
+            upper = upper.Replace("0", "O");
+            return Regex.Replace(upper, "[^A-Z]", "");
         }
 
         private void SaveRound(int index, string value)
