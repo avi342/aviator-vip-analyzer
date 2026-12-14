@@ -163,12 +163,14 @@ namespace Robo1Capture
         private string ReadMultiplier(string imagePath)
         {
             string exe = Path.Combine(ocrDir, "tesseract.exe");
+            string tessdata = Path.Combine(ocrDir, "tessdata");
             if (!File.Exists(exe)) return null;
+            if (!File.Exists(Path.Combine(tessdata, "eng.traineddata"))) return null;
             try
             {
                 ProcessStartInfo info = new ProcessStartInfo();
                 info.FileName = exe;
-                info.Arguments = "\"" + imagePath + "\" stdout --psm 7 -c tessedit_char_whitelist=0123456789.,xX";
+                info.Arguments = "\"" + imagePath + "\" stdout -l eng --tessdata-dir \"" + tessdata + "\" --oem 1 --psm 7 -c tessedit_char_whitelist=0123456789.,xX";
                 info.WorkingDirectory = ocrDir;
                 info.UseShellExecute = false;
                 info.CreateNoWindow = true;
@@ -177,8 +179,13 @@ namespace Robo1Capture
                 using (Process p = Process.Start(info))
                 {
                     string output = p.StandardOutput.ReadToEnd();
-                    p.WaitForExit(2500);
-                    if (!p.HasExited) { p.Kill(); return null; }
+                    string error = p.StandardError.ReadToEnd();
+                    if (!p.WaitForExit(5000))
+                    {
+                        p.Kill();
+                        return null;
+                    }
+                    if (p.ExitCode != 0) return null;
                     return ParseMultiplier(output);
                 }
             }
