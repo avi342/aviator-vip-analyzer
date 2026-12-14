@@ -98,10 +98,19 @@ namespace Robo1Capture
                 return;
             }
             Directory.CreateDirectory(outputDir);
+            EnsureHistoryFile(0);
+            EnsureHistoryFile(1);
             timer.Start();
             SetStatus("Capturando os dois gráficos a cada segundo...");
         }
 
+
+        private void EnsureHistoryFile(int index)
+        {
+            string csv = Path.Combine(outputDir, "grafico" + (index + 1) + "_historico.csv");
+            if (!File.Exists(csv))
+                File.WriteAllText(csv, "data_hora,multiplicador" + Environment.NewLine);
+        }
 
         private void CaptureBoth()
         {
