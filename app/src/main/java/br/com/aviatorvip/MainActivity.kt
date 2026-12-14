@@ -51,6 +51,7 @@ private lateinit var historico: LinearLayout
     private lateinit var painelFaixas: LinearLayout
     private lateinit var quadroRadarQuebras: LinearLayout
     private lateinit var painelRobo: TextView
+    private lateinit var painelRobo4: TextView
     private lateinit var painelQualidade: TextView
     private lateinit var painelGatilhoCores: TextView
     private lateinit var painelGatilhoQuebras: TextView
@@ -67,6 +68,7 @@ private lateinit var historico: LinearLayout
             atualizarContadorDezX()
             atualizarBibliotecaPadroes()
             atualizarRobo()
+            atualizarRobo4()
             atualizarPainelQualidade()
             atualizadorMinutos.postDelayed(this, 1000L)
         }
@@ -377,6 +379,15 @@ private var primeiraLeituraOCR = true
             background = cartao(Color.BLACK)
         }
         tela.addView(painelRobo, margem())
+        painelRobo4 = TextView(this).apply {
+            text = "ROBÔ 4 • SOMA ENTRE ROSAS 10x+\nAGUARDANDO DOIS MULTIPLICADORES ROSA"
+            textSize = 9f
+            setTextColor(Color.rgb(245, 175, 210))
+            setPadding(6, 5, 6, 5)
+            typeface = android.graphics.Typeface.MONOSPACE
+            background = cartao(Color.rgb(25, 18, 31))
+        }
+        tela.addView(painelRobo4, margem())
         painelQualidade = TextView(this).apply {
             text = "QUALIDADE 20–40 MIN  •  AGUARDANDO\\n<2x --%  |  2x+ --%  |  10x+ --%"
             textSize = 9f
@@ -418,6 +429,7 @@ private var primeiraLeituraOCR = true
         atualizarReacoes()
         atualizarPadraoCores30()
         atualizarRobo()
+        atualizarRobo4()
         atualizadorMinutos.post(atualizarMinutosRunnable)
 
     }
@@ -660,7 +672,7 @@ private var primeiraLeituraOCR = true
         inicioAnaliseSessao = inicioGraficoTempoReal
         atualizarHistorico(); atualizarContadorDezX(); atualizarGrade(); avaliarEstrategia()
         atualizarBibliotecaPadroes(); atualizarRadarQuebras(); atualizarFrequencia(); atualizarReacoes()
-        atualizarPadraoCores30(); atualizarRobo(); atualizarPainelQualidade()
+        atualizarPadraoCores30(); atualizarRobo(); atualizarRobo4(); atualizarPainelQualidade()
     }
 
 private fun registrarResultadoAppDabi(valor: Double, horario: String) {
@@ -718,6 +730,7 @@ private fun registrarResultadoAppDabi(valor: Double, horario: String) {
     atualizarReacoes()
     atualizarPadraoCores30()
     atualizarRobo()
+    atualizarRobo4()
     atualizarPainelQualidade()
     status.text = "AppDabi: resultado recebido $valor x • $horario"
 }
@@ -799,6 +812,9 @@ private fun registrarResultadoAppDabi(valor: Double, horario: String) {
         atualizarFrequencia()
         atualizarReacoes()
         atualizarPadraoCores30()
+        atualizarRobo()
+        atualizarRobo4()
+        atualizarPainelQualidade()
 
         rodadaRegistrada = true
         status.text = "Resultado registrado: $valor x"
@@ -814,6 +830,47 @@ private fun registrarResultadoAppDabi(valor: Double, horario: String) {
             .apply()
     }
 
+    private fun atualizarRobo4() {
+        if (!::painelRobo4.isInitialized) return
+        val relatorio = Robo4Soma.analisar(resultados, marcasTempo, horarios)
+        painelRobo4.text = Robo4Soma.formatar(relatorio)
+        painelRobo4.setTextColor(Color.rgb(245, 175, 210))
+        val prefs = getSharedPreferences("aviator", MODE_PRIVATE)
+        val chave = "robo4_ciclos_${jogoAtivo.lowercase(Locale.ROOT)}"
+        val json = JSONArray(prefs.getString(chave, "[]").orEmpty())
+        val existentes = mutableSetOf<String>()
+        for (i in 0 until json.length()) {
+            val item = json.optJSONObject(i) ?: continue
+            existentes.add(item.optString("id"))
+        }
+        var alterou = false
+        relatorio.ciclos.forEach { ciclo ->
+            val inicial = String.format(Locale.US, "%.2f", ciclo.rosaInicial)
+            val final = String.format(Locale.US, "%.2f", ciclo.rosaFinal)
+            val id = "${ciclo.inicio}|${ciclo.fim}|$inicial|$final"
+            if (id !in existentes) {
+                json.put(JSONObject().apply {
+                    put("id", id)
+                    put("rosa_inicial", ciclo.rosaInicial)
+                    put("rosa_final", ciclo.rosaFinal)
+                    put("rodadas", ciclo.rodadasIntermediarias)
+                    put("soma_a", ciclo.somaA)
+                    put("soma_b", ciclo.somaB)
+                    put("intervalo_real_min", ciclo.intervaloMinutos)
+                    put("erro_a_min", ciclo.erroA)
+                    put("erro_b_min", ciclo.erroB)
+                    put("inicio", ciclo.inicio)
+                    put("fim", ciclo.fim)
+                })
+                existentes.add(id)
+                alterou = true
+            }
+        }
+        if (alterou) {
+            while (json.length() > 2000) json.remove(0)
+            prefs.edit().putString(chave, json.toString()).apply()
+        }
+    }
     private fun atualizarPainelQualidade() {
         if (!::painelQualidade.isInitialized) return
         val agora = System.currentTimeMillis()
