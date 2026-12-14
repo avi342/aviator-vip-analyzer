@@ -30,7 +30,7 @@ namespace Robo1Capture
         private Rectangle[] regions = new Rectangle[2];
         private Label[] labels = new Label[2];
         private Button[] selectButtons = new Button[2];
-        private Timer timer;
+        private System.Windows.Forms.Timer timer;
         private string outputDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "capturas");
         private Label status;
         private string ocrDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ocr");
@@ -95,7 +95,7 @@ namespace Robo1Capture
             status.Left = 15; status.Top = 165; status.Width = 390; status.Height = 35;
             status.Text = "Selecione uma área em cada gráfico. As janelas dos jogos devem ficar visíveis.";
             Controls.Add(status);
-            timer = new Timer();
+            timer = new System.Windows.Forms.Timer();
             timer.Interval = 1000;
             timer.Tick += delegate { CaptureBoth(); };
         }
