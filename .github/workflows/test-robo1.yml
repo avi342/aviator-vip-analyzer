@@ -1,0 +1,20 @@
+name: Testar motor Robô 1
+on:
+  push:
+    branches:
+      - plataforma-web-cinco-graficos
+    paths:
+      - 'web-platform/robo1-engine.js'
+      - 'tests/robo1-engine.test.cjs'
+      - '.github/workflows/test-robo1.yml'
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validar motor e quatro análises
+        run: node tests/robo1-engine.test.cjs
