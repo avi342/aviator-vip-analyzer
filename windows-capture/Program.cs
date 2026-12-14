@@ -111,10 +111,11 @@ namespace Robo1Capture
                     {
                         g.CopyFromScreen(regions[i].Location, Point.Empty, regions[i].Size, CopyPixelOperation.SourceCopy);
                         bmp.Save(Path.Combine(outputDir, "grafico" + (i + 1) + "_atual.png"), ImageFormat.Png);
+                        using (Bitmap prepared = PrepareForOcr(bmp)) prepared.Save(Path.Combine(outputDir, "grafico" + (i + 1) + "_ocr.png"), ImageFormat.Png);
                     }
                 }
-                string a = ReadMultiplier(Path.Combine(outputDir, "grafico1_atual.png"));
-                string b = ReadMultiplier(Path.Combine(outputDir, "grafico2_atual.png"));
+                string a = ReadMultiplier(Path.Combine(outputDir, "grafico1_ocr.png"));
+                string b = ReadMultiplier(Path.Combine(outputDir, "grafico2_ocr.png"));
                 SetStatus("Captura OK · G1: " + ShowRead(0, a) + " · G2: " + ShowRead(1, b) + " · " + DateTime.Now.ToString("HH:mm:ss"));
             }
             catch (Exception ex)
@@ -136,6 +137,27 @@ namespace Robo1Capture
             File.AppendAllText(csv, line);
             savedCurrentRound[index] = true;
             return value + "x salvo";
+        }
+
+
+        private Bitmap PrepareForOcr(Bitmap source)
+        {
+            int scale = 3;
+            Bitmap result = new Bitmap(source.Width * scale, source.Height * scale, PixelFormat.Format24bppRgb);
+            using (Graphics g = Graphics.FromImage(result))
+            {
+                g.Clear(Color.Black);
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.DrawImage(source, new Rectangle(0, 0, result.Width, result.Height));
+            }
+            for (int y = 0; y < result.Height; y++)
+            for (int x = 0; x < result.Width; x++)
+            {
+                Color c = result.GetPixel(x, y);
+                int luminance = (c.R * 299 + c.G * 587 + c.B * 114) / 1000;
+                result.SetPixel(x, y, luminance > 145 ? Color.White : Color.Black);
+            }
+            return result;
         }
 
         private string ReadMultiplier(string imagePath)
