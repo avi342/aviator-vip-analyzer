@@ -33,6 +33,7 @@ namespace Robo1Capture
         private string[] lastSavedValue = new string[2];
         private string[] pendingValue = new string[2];
         private int[] pendingCount = new int[2];
+        private int[] emptyReadCount = new int[2];
 
         public MainForm()
         {
@@ -128,7 +129,21 @@ namespace Robo1Capture
 
         private string ProcessSequence(int index, List<string> current)
         {
-            if (current == null || current.Count == 0) return "OCR sem leitura";
+            if (current == null || current.Count == 0)
+            {
+                emptyReadCount[index]++;
+                pendingValue[index] = null;
+                pendingCount[index] = 0;
+                // Uma tela sem multiplicador por alguns segundos pode indicar a transição entre rodadas.
+                // Só então liberamos um valor igual para ser registrado novamente.
+                if (emptyReadCount[index] >= 3)
+                {
+                    lastSavedValue[index] = null;
+                    return "aguardando resultado · confira zoom/posição se persistir";
+                }
+                return "transição/sem leitura";
+            }
+            emptyReadCount[index] = 0;
 
             // Cada área selecionada mostra um único multiplicador atual.
             // Exigimos duas leituras iguais consecutivas antes de gravar.
