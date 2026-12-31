@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - airjet-gamedata365-integration
+      - feature/robot6-gatilhos-exatos
   workflow_dispatch:
 
 permissions:
