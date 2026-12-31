@@ -982,6 +982,15 @@ private fun atualizarPainelEstrategia() {
         }
 
         atualizarPainelCasas(serieCronoCompleta, temposCronoCompleta, agora)
+        // Mantém as mesmas séries auxiliares usadas pelos módulos históricos abaixo.
+        val corteCasas = agora - 20L * 60L * 1000L
+        val indices20Min = serieCronoCompleta.indices.filter { idx ->
+            val instante = temposCronoCompleta.getOrNull(idx) ?: 0L
+            instante in corteCasas..agora
+        }
+        val serie20Min = indices20Min.map { serieCronoCompleta[it] }
+        val rosas20Min = serie20Min.indices.filter { serie20Min[it] >= 10.0 }
+        val rosas35Min = serie20Min.indices.filter { serie20Min[it] >= 35.0 }
         // Painel paralelo: repetição dos intervalos em minutos entre eventos 10x+,
         // calculados somente com eventos ocorridos dentro da mesma janela móvel de 20 minutos.
         val frequenciasMinutos = mutableMapOf<Int, Int>()
