@@ -25,6 +25,10 @@ class MainActivity : Activity() {
 
     private lateinit var status: TextView
     private lateinit var contadorDezX: TextView
+    private lateinit var painelGatilho: TextView
+    private lateinit var quadroCasas: LinearLayout
+    private var gatilhoExibido: String? = null
+    private val gatilhosExatos = setOf("1.37", "1.00", "1.11", "1.88", "1.99", "1.97", "1.07", "1.51", "1.58", "1.50", "1.71", "1.02")
     private lateinit var relogioDigital: TextClock
     private lateinit var entrada: EditText
     
@@ -181,6 +185,27 @@ private var primeiraLeituraOCR = true
         linhaStatus.addView(contadorDezX, LinearLayout.LayoutParams(-2, alturaStatus))
         tela.addView(linhaStatus)
 
+        painelGatilho = TextView(this).apply {
+            text = "ROBÔ 6  •  AGUARDANDO"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(120, 190, 255))
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(6, 9, 6, 9)
+            background = cartao(Color.rgb(20, 27, 42))
+        }
+        tela.addView(painelGatilho, LinearLayout.LayoutParams(-1, (42 * resources.displayMetrics.density).toInt()).apply {
+            topMargin = 3
+            bottomMargin = 3
+        })
+
+        quadroCasas = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(4, 3, 4, 3)
+            setBackgroundColor(Color.BLACK)
+        }
+        tela.addView(quadroCasas, margem())
+
         gradeResultados = GridLayout(this).apply {
             columnCount = 9
             rowCount = 2
@@ -189,6 +214,7 @@ private var primeiraLeituraOCR = true
             setPadding(1, 1, 1, 1)
             setBackgroundColor(Color.BLACK)
         }
+        gradeResultados.visibility = View.GONE
         gradeResultados.visibility = View.GONE
         tela.addView(gradeResultados, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 2 })
 
@@ -209,6 +235,7 @@ private var primeiraLeituraOCR = true
                 atualizarGrade()
             }
         }
+        botaoHistorico.visibility = View.GONE
         tela.addView(botaoHistorico, LinearLayout.LayoutParams(-1, (27 * resources.displayMetrics.density).toInt()).apply { bottomMargin = 4 })
 
         quadroPadroes = LinearLayout(this).apply {
@@ -235,6 +262,7 @@ private var primeiraLeituraOCR = true
                 text = if (painelExpandido) "RECOLHER PAINEL" else "MOSTRAR RESTANTE DO PAINEL"
             }
         }
+        botaoPainelCompleto.visibility = View.GONE
         tela.addView(botaoPainelCompleto, margem())
         painelCompleto = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -242,7 +270,10 @@ private var primeiraLeituraOCR = true
             addView(quadroPadroes, margem())
             addView(quadroDezX, margem())
         }
+        painelCompleto.visibility = View.GONE
         tela.addView(painelCompleto, margem())
+        relogioDigital.visibility = View.GONE
+        contadorDezX.visibility = View.GONE
 
         painelEstrategia = TextView(this).apply { setTextColor(Color.WHITE); textSize = 14f }
         painelEstatisticas = TextView(this).apply { setTextColor(Color.WHITE); textSize = 14f }
@@ -503,6 +534,7 @@ private fun processarOCR(texto: String) {
         horarios.add(0, horarioAtual())
         marcasTempo.add(0, System.currentTimeMillis())
         atualizarMonitoramentoVip(valor)
+        atualizarGatilhoExato(valor)
         salvar()
         atualizarHistorico()
         atualizarContadorDezX()
@@ -949,53 +981,7 @@ private fun atualizarPainelEstrategia() {
             faixa.post { faixa.scrollTo(posicoesAntesDaAtualizacao[titulo] ?: 0, 0) }
         }
 
-        // O painel de casas usa uma janela móvel independente de 20 minutos.
-        val corteCasas = agora - 20L * 60L * 1000L
-        val indices20Min = serieCronoCompleta.indices.filter { idx ->
-            val instante = temposCronoCompleta.getOrNull(idx) ?: 0L
-            instante in corteCasas..agora
-        }
-        val serie20Min = indices20Min.map { serieCronoCompleta[it] }
-        val rosas20Min = serie20Min.indices.filter { serie20Min[it] >= 10.0 }
-        val rosas35Min = serie20Min.indices.filter { serie20Min[it] >= 35.0 }
-        val frequenciasCasas = mutableMapOf<Int, Int>()
-        for (i in 1 until rosas20Min.size) {
-            val casas = rosas20Min[i] - rosas20Min[i - 1]
-            if (casas in 1..20) frequenciasCasas[casas] = (frequenciasCasas[casas] ?: 0) + 1
-        }
-        linha("CASAS QUE SE REPETIRAM APÓS 10X+  •  ÚLTIMOS 20 MIN", 13f, Color.rgb(245,150,205), true)
-        val gradeCasas = GridLayout(this).apply {
-            columnCount = 10
-            rowCount = 2
-            useDefaultMargins = false
-            setPadding(1, 2, 1, 2)
-        }
-        // Só aparecem as posições com repetição observada na janela atual.
-        for (casa in 1..20) {
-            val contagem = frequenciasCasas[casa] ?: 0
-            if (contagem == 0) continue
-            val celula = TextView(this).apply {
-                text = "${casa}ª\n${contagem}x"
-                gravity = Gravity.CENTER
-                textSize = 10f
-                setTextColor(Color.WHITE)
-                setPadding(1, 5, 1, 5)
-                background = cartao(Color.rgb(28, 34, 48))
-            }
-            gradeCasas.addView(celula, GridLayout.LayoutParams(
-                GridLayout.spec((casa - 1) / 10, 1),
-                GridLayout.spec((casa - 1) % 10, 1f)
-            ).apply {
-                width = 0
-                height = (38 * resources.displayMetrics.density).toInt()
-                setMargins(2, 2, 2, 2)
-            })
-        }
-        if (frequenciasCasas.isEmpty()) {
-            linha("Nenhuma casa repetida nesta janela de 20 minutos.", 11f, Color.LTGRAY)
-        } else {
-            quadroPadroes.addView(gradeCasas)
-        }
+        atualizarPainelCasas(serieCronoCompleta, temposCronoCompleta, agora)
         // Painel paralelo: repetição dos intervalos em minutos entre eventos 10x+,
         // calculados somente com eventos ocorridos dentro da mesma janela móvel de 20 minutos.
         val frequenciasMinutos = mutableMapOf<Int, Int>()
@@ -1136,6 +1122,82 @@ private fun atualizarPainelEstrategia() {
             registrosMinutagem42x.ifEmpty { listOf("Aguardando resultados acima de 42x") },
             Color.rgb(255,190,110))
 
+    }
+
+    private fun atualizarGatilhoExato(valor: Double) {
+        val chave = String.format(Locale.US, "%.2f", valor)
+        gatilhoExibido = chave.takeIf { it in gatilhosExatos }
+        if (!::painelGatilho.isInitialized) return
+        if (gatilhoExibido != null) {
+            painelGatilho.text = "ROBÔ 6  •  GATILHO $gatilhoExibido x"
+            painelGatilho.setTextColor(Color.rgb(255, 105, 190))
+            painelGatilho.background = cartao(Color.rgb(55, 20, 43))
+            painelGatilho.visibility = View.VISIBLE
+        } else {
+            painelGatilho.text = "ROBÔ 6  •  AGUARDANDO"
+            painelGatilho.setTextColor(Color.rgb(120, 190, 255))
+            painelGatilho.background = cartao(Color.rgb(20, 27, 42))
+        }
+    }
+
+    private fun atualizarPainelCasas(serieCronoCompleta: List<Double>, temposCronoCompleta: List<Long>, agora: Long) {
+        if (!::quadroCasas.isInitialized) return
+        quadroCasas.removeAllViews()
+        val corteCasas = agora - 20L * 60L * 1000L
+        val indices20Min = serieCronoCompleta.indices.filter { idx ->
+            val instante = temposCronoCompleta.getOrNull(idx) ?: 0L
+            instante in corteCasas..agora
+        }
+        val serie20Min = indices20Min.map { serieCronoCompleta[it] }
+        val rosas20Min = serie20Min.indices.filter { serie20Min[it] >= 10.0 }
+        val frequenciasCasas = mutableMapOf<Int, Int>()
+        for (i in 1 until rosas20Min.size) {
+            val casas = rosas20Min[i] - rosas20Min[i - 1]
+            if (casas in 1..20) frequenciasCasas[casas] = (frequenciasCasas[casas] ?: 0) + 1
+        }
+        quadroCasas.addView(TextView(this).apply {
+            text = "CASAS QUE SE REPETIRAM APÓS 10X+  •  ÚLTIMOS 20 MIN"
+            textSize = 13f
+            setTextColor(Color.rgb(245, 150, 205))
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(3, 2, 3, 2)
+        })
+        val gradeCasas = GridLayout(this).apply {
+            columnCount = 10
+            rowCount = 2
+            useDefaultMargins = false
+            setPadding(1, 2, 1, 2)
+        }
+        for (casa in 1..20) {
+            val contagem = frequenciasCasas[casa] ?: 0
+            if (contagem == 0) continue
+            val celula = TextView(this).apply {
+                text = "${casa}ª\n${contagem}x"
+                gravity = Gravity.CENTER
+                textSize = 10f
+                setTextColor(Color.WHITE)
+                setPadding(1, 5, 1, 5)
+                background = cartao(Color.rgb(28, 34, 48))
+            }
+            gradeCasas.addView(celula, GridLayout.LayoutParams(
+                GridLayout.spec((casa - 1) / 10, 1),
+                GridLayout.spec((casa - 1) % 10, 1f)
+            ).apply {
+                width = 0
+                height = (38 * resources.displayMetrics.density).toInt()
+                setMargins(2, 2, 2, 2)
+            })
+        }
+        if (frequenciasCasas.isEmpty()) {
+            quadroCasas.addView(TextView(this).apply {
+                text = "Nenhuma casa repetida nesta janela de 20 minutos."
+                textSize = 11f
+                setTextColor(Color.LTGRAY)
+                setPadding(3, 2, 3, 2)
+            })
+        } else {
+            quadroCasas.addView(gradeCasas)
+        }
     }
 
     private data class EstatisticaPadrao(val ocorrencias:Int,val vitorias:Int,val derrotas:Int,val semGale:Int,val porGale:List<Int>,val maiorSequencia:Int) {
